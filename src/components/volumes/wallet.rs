@@ -112,6 +112,7 @@ pub fn WalletVolume(state: Signal<ShellState>) -> Element {
                 class: "tech-details-drawer",
                 open: true,
                 summary { "Shared Project Credits & Periodic Reconciliation" }
+                crate::components::volumes::commons_currencies_panel::OntologicalCurrenciesAndMetersPanel { state }
                 ContributionLifecyclePreview {}
                 ProviderCreditInspector {}
                 div {

@@ -13,11 +13,12 @@ name = "webizen_ua_os"
 [dependencies]
 anvil-core = { path = "../../../../anvil/crates/anvil-core", features = ["std"] }
 anvil-gpu = { path = "../../../../anvil/crates/anvil-gpu" }
-etalon = { git = "https://github.com/mediaprophet/etalon.git", rev = "a8f12b3f769fe7c8f33c6b93fece6aa046f6db16", default-features = false, features = ["std", "vulkan", "dx12", "wgsl"] }
+etalon = { git = "https://github.com/mediaprophet/etalon.git", rev = "27a3f2a68a847bc4c3dcb811a19019ba361920bf", default-features = false, features = ["std", "vulkan", "dx12", "wgsl"] }
 vibescript-abi = { path = "../../../../qualiaDB/crates/vibescript-abi" }
 vibe = { path = "../../../../qualiaDB/crates/vibe" }
 qualia-core-db = { path = "../../../../qualiaDB/crates/qualia-core-db", default-features = false }
 qualia-cooperative-core = { path = "../../../../qualiaDB/crates/qualia-cooperative-core" }
+qualia-client-core = { path = "../../../../qualiaDB/crates/qualia-client-core" }
 etalon-vibe = { path = "../../../../etalon/crates/etalon-vibe" }
 etalon-wgsl-forge = { path = "../../../../etalon/crates/etalon-wgsl-forge" }
 serde = { version = "1.0", features = ["derive"] }

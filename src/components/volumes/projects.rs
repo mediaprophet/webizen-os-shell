@@ -66,6 +66,7 @@ pub fn ProjectsVolume(state: Signal<ShellState>) -> Element {
                 specimen_id: "commons-solar-microgrid".to_string(),
             }
             CooperativeProjectArchetypesPanel { state }
+            crate::components::volumes::commons_currencies_panel::WorkScopesAndFoundationalTranchePanel { state }
             details {
                 class: "tech-details-drawer",
                 open: true,

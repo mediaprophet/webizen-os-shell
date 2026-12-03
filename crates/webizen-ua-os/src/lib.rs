@@ -26,6 +26,7 @@
 
 mod browser_app;
 mod daemon;
+pub mod directory_commons_host;
 pub mod emf_ui_field;
 pub mod forge_theme_shaders;
 pub mod llm_theme_codesigner;
@@ -40,6 +41,7 @@ mod llm_management;
 pub mod mesh_simulator;
 pub mod mobile_avf;
 mod native_gpu;
+pub mod native_world_and_synth_400;
 mod os_env;
 pub mod os_job_runner;
 pub mod os_jobs_leases;
@@ -155,8 +157,14 @@ pub use mobile_avf::{
     ThumbArcOrbGeometry, ThumbArcOrbSector, VsockChannelDescriptor, VsockTierIsolation,
 };
 pub use native_gpu::{
-    probe_native_etalon, probe_native_vibe_providers, NativeEtalonStatus, NativeGpuAdapterInfo,
-    NODE_PROFILE_FILE_NAME,
+    is_apple_silicon_adapter, is_nvidia_adapter, probe_native_etalon, probe_native_vibe_providers,
+    select_primary_adapter, NativeEtalonStatus, NativeGpuAdapterInfo, NODE_PROFILE_FILE_NAME,
+};
+pub use native_world_and_synth_400::{
+    discover_synth_service_status, evaluate_and_seal_directory_gated_asset,
+    resolve_webizen_au_native_surface, AssetLicensingRegime, DirectoryGatedAssetReceipt,
+    DirectoryReadyInput, MyAgentsAttributionRequest, SynthServiceStatus,
+    WebizenAuNativeSurfaceDescriptor, DIRECTORY_ONBOARDING_PROMPT, SYNTH_STANDALONE_DEFAULT_PORT,
 };
 pub use os_env::{
     probe_wsl2_compatibility_mode, OsEnvironment, Wsl2BridgeAndPrimaryOsPortabilityPlan,

@@ -692,6 +692,8 @@ mod tests {
             native_vibe_provider_count: 0,
             nquin_parity_verified: false,
             may_advertise_hardware_attested_vault: false,
+            cuda_compute_lane_available: false,
+            wasm_bypassed: true,
             summary_label: "Source test fixture".into(),
         };
         let (wake, await_wake) = mpsc::channel();

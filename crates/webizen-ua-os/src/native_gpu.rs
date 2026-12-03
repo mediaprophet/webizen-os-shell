@@ -43,7 +43,7 @@ pub struct NativeGpuAdapterInfo {
 pub struct NativeEtalonStatus {
     /// True when native `etalon::Instance` enumerated at least one hardware adapter.
     pub native_gpu_active: bool,
-    /// Primary selected native adapter (`Vulkan` preferred, then `Dx12` / `Metal`).
+    /// Primary selected native adapter (Anvil `SpecializerHints` + host architecture preference).
     pub primary_adapter: Option<NativeGpuAdapterInfo>,
     /// All native adapters discovered by Etalon on this machine.
     pub adapters: Vec<NativeGpuAdapterInfo>,
@@ -57,6 +57,10 @@ pub struct NativeEtalonStatus {
     pub nquin_parity_verified: bool,
     /// Fail-closed N2/N4 gate: true ONLY when IOMMU + GPU UUID + attestation tier <= 1.
     pub may_advertise_hardware_attested_vault: bool,
+    /// True on NVIDIA native hosts where the Anvil `cuda_lane` compute/inference/simulation lane is available.
+    pub cuda_compute_lane_available: bool,
+    /// True on native host runtimes — confirms WASM/WebGL shims are bypassed while local runtime is active.
+    pub wasm_bypassed: bool,
     /// Concise status line for the OS-Shell chrome header/footer.
     pub summary_label: String,
 }
@@ -97,10 +101,22 @@ pub fn probe_native_etalon(storage: &Path) -> NativeEtalonStatus {
         anvil_profile.supports_attested_vault_advertising();
 
     let native_gpu_active = primary_adapter.is_some();
+    let wasm_bypassed = !cfg!(target_arch = "wasm32");
+    let cuda_compute_lane_available = wasm_bypassed
+        && (primary_adapter.as_ref().is_some_and(is_nvidia_adapter)
+            || adapters.iter().any(is_nvidia_adapter));
+    let lane_note = if cuda_compute_lane_available {
+        " · cuda_lane"
+    } else if primary_adapter.as_ref().is_some_and(is_apple_silicon_adapter) {
+        " · Unified Memory"
+    } else {
+        ""
+    };
     let summary_label = match &primary_adapter {
         Some(a) => format!(
-            "Etalon Native {} · {} ({:04x}:{:04x} · wg={} · {} native providers)",
+            "Etalon Native {}{} · {} ({:04x}:{:04x} · wg={} · {} native providers · WASM bypassed)",
             a.backend,
+            lane_note,
             a.name,
             a.vendor_id,
             a.device_id,
@@ -108,7 +124,7 @@ pub fn probe_native_etalon(storage: &Path) -> NativeEtalonStatus {
             native_vibe_provider_count
         ),
         None => format!(
-            "Etalon Native ({:04x}:{:04x} · wg={} · {} native providers)",
+            "Etalon Native ({:04x}:{:04x} · wg={} · {} native providers · WASM bypassed)",
             vendor_id, device_id, specializer_hints.workgroup_size, native_vibe_provider_count
         ),
     };
@@ -122,6 +138,8 @@ pub fn probe_native_etalon(storage: &Path) -> NativeEtalonStatus {
         native_vibe_provider_count,
         nquin_parity_verified,
         may_advertise_hardware_attested_vault,
+        cuda_compute_lane_available,
+        wasm_bypassed,
         summary_label,
     }
 }
@@ -173,14 +191,74 @@ fn block_on_ready<F: std::future::Future>(fut: F) -> F::Output {
     }
 }
 
-fn select_primary_adapter(adapters: &[NativeGpuAdapterInfo]) -> Option<NativeGpuAdapterInfo> {
-    // Prefer DiscreteGpu on Vulkan, then DiscreteGpu on any native backend, then IntegratedGpu.
+pub fn is_apple_silicon_adapter(adapter: &NativeGpuAdapterInfo) -> bool {
+    adapter.vendor_id == 0x106B
+        || adapter.name.to_ascii_lowercase().contains("apple")
+        || cfg!(any(target_os = "macos", target_os = "ios"))
+}
+
+pub fn is_nvidia_adapter(adapter: &NativeGpuAdapterInfo) -> bool {
+    let lower = adapter.name.to_ascii_lowercase();
+    adapter.vendor_id == 0x10DE
+        || lower.contains("nvidia")
+        || lower.contains("rtx")
+        || lower.contains("geforce")
+}
+
+fn score_adapter_for_anvil(adapter: &NativeGpuAdapterInfo) -> u64 {
+    let hints = hints_for_pci(adapter.vendor_id, adapter.device_id);
+    let apple_host = is_apple_silicon_adapter(adapter);
+    let nvidia = is_nvidia_adapter(adapter);
+
+    let device_tier: u64 = if apple_host && adapter.backend == "Metal" {
+        match adapter.device_type.as_str() {
+            "DiscreteGpu" | "IntegratedGpu" => 4000,
+            "VirtualGpu" => 1500,
+            _ => 500,
+        }
+    } else {
+        match adapter.device_type.as_str() {
+            "DiscreteGpu" => 4000,
+            "IntegratedGpu" => 2000,
+            "VirtualGpu" => 1000,
+            _ => 200,
+        }
+    };
+
+    let backend_score: u64 = if apple_host {
+        match adapter.backend.as_str() {
+            "Metal" => 600,
+            "Vulkan" => 350,
+            "Dx12" => 150,
+            _ => 50,
+        }
+    } else {
+        match adapter.backend.as_str() {
+            "Vulkan" => 600,
+            "Dx12" => 450,
+            "Metal" => 300,
+            _ => 50,
+        }
+    };
+
+    let hint_score: u64 = u64::from(hints.use_coop_matrix) * 120
+        + u64::from(hints.use_hw_rt) * 60
+        + u64::from(hints.use_dp4a) * 40
+        + u64::from(hints.workgroup_size.min(1024)) / 4;
+
+    let nvidia_discrete_bonus: u64 = if nvidia && adapter.device_type == "DiscreteGpu" {
+        80
+    } else {
+        0
+    };
+
+    device_tier + backend_score + hint_score + nvidia_discrete_bonus
+}
+
+pub fn select_primary_adapter(adapters: &[NativeGpuAdapterInfo]) -> Option<NativeGpuAdapterInfo> {
     adapters
         .iter()
-        .find(|a| a.device_type == "DiscreteGpu" && a.backend == "Vulkan")
-        .or_else(|| adapters.iter().find(|a| a.device_type == "DiscreteGpu"))
-        .or_else(|| adapters.iter().find(|a| a.backend == "Vulkan"))
-        .or_else(|| adapters.first())
+        .max_by_key(|adapter| score_adapter_for_anvil(adapter))
         .cloned()
 }
 
@@ -278,10 +356,74 @@ mod tests {
         assert!(tmp.join(NODE_PROFILE_FILE_NAME).is_file());
         assert!(status.nquin_parity_verified);
         assert!(status.native_vibe_provider_count >= 11);
+        assert!(status.wasm_bypassed);
         // Without IOMMU + bound GPU UUID, attestation advertising must fail closed.
         if !status.iommu_present() || !status.has_gpu_uuid() {
             assert!(!status.may_advertise_hardware_attested_vault);
         }
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn select_primary_adapter_honours_apple_metal_nvidia_cuda_and_specializer_hints() {
+        let apple_vulkan = NativeGpuAdapterInfo {
+            name: "Apple M3 Max (MoltenVK)".into(),
+            vendor_id: 0x106B,
+            device_id: 0x0001,
+            backend: "Vulkan".into(),
+            device_type: "IntegratedGpu".into(),
+            driver: "MoltenVK".into(),
+            driver_info: "1.2".into(),
+        };
+        let apple_metal = NativeGpuAdapterInfo {
+            name: "Apple M3 Max".into(),
+            vendor_id: 0x106B,
+            device_id: 0x0001,
+            backend: "Metal".into(),
+            device_type: "IntegratedGpu".into(),
+            driver: "Metal".into(),
+            driver_info: "Unified".into(),
+        };
+        let chosen_apple = select_primary_adapter(&[apple_vulkan, apple_metal]).unwrap();
+        assert_eq!(chosen_apple.backend, "Metal");
+
+        let intel_igpu = NativeGpuAdapterInfo {
+            name: "Intel(R) Iris(R) Xe Graphics".into(),
+            vendor_id: 0x8086,
+            device_id: 0xA788,
+            backend: "Vulkan".into(),
+            device_type: "IntegratedGpu".into(),
+            driver: "Intel".into(),
+            driver_info: "1.3".into(),
+        };
+        let nvidia_dx12 = NativeGpuAdapterInfo {
+            name: "NVIDIA GeForce RTX 4070".into(),
+            vendor_id: 0x10DE,
+            device_id: 0x2531,
+            backend: "Dx12".into(),
+            device_type: "DiscreteGpu".into(),
+            driver: "NVIDIA".into(),
+            driver_info: "560".into(),
+        };
+        let nvidia_vulkan = NativeGpuAdapterInfo {
+            backend: "Vulkan".into(),
+            ..nvidia_dx12.clone()
+        };
+        let chosen_nv =
+            select_primary_adapter(&[intel_igpu.clone(), nvidia_dx12, nvidia_vulkan]).unwrap();
+        assert_eq!(chosen_nv.backend, "Vulkan");
+        assert!(is_nvidia_adapter(&chosen_nv));
+
+        let amd_dgpu = NativeGpuAdapterInfo {
+            name: "AMD Radeon RX 7900 XTX".into(),
+            vendor_id: 0x1002,
+            device_id: 0x744C,
+            backend: "Vulkan".into(),
+            device_type: "DiscreteGpu".into(),
+            driver: "RADV".into(),
+            driver_info: "24.0".into(),
+        };
+        let chosen_amd = select_primary_adapter(&[intel_igpu, amd_dgpu]).unwrap();
+        assert_eq!(chosen_amd.vendor_id, 0x1002);
     }
 }

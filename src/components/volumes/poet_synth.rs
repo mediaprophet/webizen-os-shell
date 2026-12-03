@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: CC-BY-NC-ND-4.0
 
 use super::theme_studio::{SharedThemeCollectionPanel, ThemeCodesignerPanel};
+use super::thoughtware_galaxy_card::DirectoryGatedSynth400AndGalaxyBanner;
 use crate::components::viewports::Holo10dViewport;
-use crate::state::{session, ShellState};
+use crate::state::{session, ShellState, VolumeStage};
 use aether::{aether_core::try_consume_context, prelude::*};
 use aether_native::winit::{event::WindowEvent, window::Window};
 use aether_qualia_host::{
@@ -207,6 +208,7 @@ pub fn PoetSynthVolume(mut state: Signal<ShellState>) -> Element {
                     "Theme Co-Designer"
                 }
             }
+            DirectoryGatedSynth400AndGalaxyBanner { state }
             if show_write {
                 div {
                     class: "studio-toolbar",
@@ -292,6 +294,17 @@ pub fn PoetSynthVolume(mut state: Signal<ShellState>) -> Element {
                             state.write().active_holo_specimen_id = "holoslate-desk-totem".into();
                         },
                         "Load Holoslate Desk Totem"
+                    }
+                    button {
+                        r#type: "button",
+                        class: "ribbon-btn",
+                        onclick: move |_| {
+                            let mut s = state.write();
+                            s.browser_url = "https://webizen.au".into();
+                            s.browser_mode = webizen_ua_os::BrowserExecutionMode::QualiaNative;
+                            s.current_stage = VolumeStage::Browser;
+                        },
+                        "Open webizen.au / Thoughtware Galaxy"
                     }
                 }
                 Holo10dViewport { state, specimen_label: "Studio canvas".to_string() }

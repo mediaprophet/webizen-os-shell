@@ -7,6 +7,7 @@ use aether::refract::{
 };
 
 use super::poet_synth::resource_clipboard_notice;
+use super::thoughtware_galaxy_card::NativeWebizenAuAnvilBanner;
 use crate::components::viewports::BrowserChoraSurface;
 use crate::state::{session, ShellState};
 use webizen_ua_os::{
@@ -105,7 +106,8 @@ pub fn BrowserVolume(mut state: Signal<ShellState>) -> Element {
         BrowserExecutionMode::HybridAugmented => "Hybrid",
     };
 
-    const QUICK_TABS: [(&str, &str); 4] = [
+    const QUICK_TABS: [(&str, &str); 5] = [
+        ("Webizen.au Native", "https://webizen.au"),
         ("Community Grounds", "https://dev.civics.au/site-planner"),
         ("3D Biosphere Universe", "qualia://chora/universe"),
         (
@@ -133,7 +135,11 @@ pub fn BrowserVolume(mut state: Signal<ShellState>) -> Element {
                                 aria_current: if is_active { "true" } else { "false" },
                                 onclick: move |_| {
                                     let mut s = state.write();
-                                    let resolved = resolve_mode_for_uri(dest, s.browser_mode);
+                                    let resolved = if dest.contains("webizen.au") && session().is_some() {
+                                        BrowserExecutionMode::QualiaNative
+                                    } else {
+                                        resolve_mode_for_uri(dest, s.browser_mode)
+                                    };
                                     s.browser_url = dest.to_string();
                                     s.browser_mode = resolved;
                                     address_draft.set(dest.to_string());
@@ -198,7 +204,13 @@ pub fn BrowserVolume(mut state: Signal<ShellState>) -> Element {
                             return;
                         }
                         let mut s = state.write();
-                        let resolved = resolve_mode_for_uri(&target, s.browser_mode);
+                        let resolved = if target.to_ascii_lowercase().contains("webizen.au")
+                            && session().is_some()
+                        {
+                            BrowserExecutionMode::QualiaNative
+                        } else {
+                            resolve_mode_for_uri(&target, s.browser_mode)
+                        };
                         s.browser_url = target.clone();
                         s.browser_mode = resolved;
                         s.browser_history.insert(
@@ -336,6 +348,7 @@ pub fn BrowserVolume(mut state: Signal<ShellState>) -> Element {
                     }
                 }
             }
+            NativeWebizenAuAnvilBanner { state }
             div {
                 class: "browser-viewport",
                 BrowserChoraSurface { state }

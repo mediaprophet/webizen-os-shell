@@ -314,6 +314,7 @@ pub fn DirectoryVolume(mut state: Signal<ShellState>) -> Element {
                     "People and introductions. Organisations and helper tools stay in their own lists."
                 }
             }
+            crate::components::volumes::directory_organised_panel::UserOrganisedDirectoryPanel { state }
             div {
                 class: "input-row",
                 input {
