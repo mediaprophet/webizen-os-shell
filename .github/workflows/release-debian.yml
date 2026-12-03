@@ -173,7 +173,12 @@ jobs:
       - name: Package .deb
         run: |
           BIN="webizenai/webizen-os-shell/target-debian-profiles/${{ matrix.rust_target }}/${{ matrix.cargo_profile }}/${{ matrix.bin }}"
-          VERSION="${GITHUB_REF_NAME#v}"
+          RAW_REF="${GITHUB_REF_NAME#v}"
+          if [[ "$RAW_REF" =~ ^[0-9] ]]; then
+            VERSION="$RAW_REF"
+          else
+            VERSION="0.0.41~git.$(git -C webizenai/webizen-os-shell rev-parse --short=8 HEAD)"
+          fi
           mkdir -p dist
           bash qap-compiler/packaging/debian/build-deb.sh \
             --profile ${{ matrix.cargo_profile }} \
@@ -186,9 +191,15 @@ jobs:
       - name: Stage Second-OS .wsl rootfs (subsystem profile)
         if: matrix.cargo_profile == 'webizen-subsystem'
         run: |
+          RAW_REF="${GITHUB_REF_NAME#v}"
+          if [[ "$RAW_REF" =~ ^[0-9] ]]; then
+            VERSION="$RAW_REF"
+          else
+            VERSION="0.0.41~git.$(git -C webizenai/webizen-os-shell rev-parse --short=8 HEAD)"
+          fi
           bash qap-compiler/packaging/debian/build-wsl-rootfs.sh \
             --arch ${{ matrix.arch }} \
-            --version "${GITHUB_REF_NAME#v}" \
+            --version "$VERSION" \
             --out-dir dist
 
       - name: Upload Debian native artifacts
