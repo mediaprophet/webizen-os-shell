@@ -14,6 +14,9 @@ jobs:
   client-os-guest:
     name: Client-OS Guest ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_INCREMENTAL: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -91,6 +94,13 @@ jobs:
           repository: mediaprophet/anvil
           path: anvil
 
+      - name: Checkout synth
+        uses: actions/checkout@v4
+        with:
+          repository: mediaprophet/synth
+          ref: 0.0.41.3
+          path: synth
+
       - name: Setup Rust toolchain
         run: |
           rustup target add ${{ matrix.rust_target }}
@@ -111,13 +121,23 @@ jobs:
         run: |
           cargo build --release -p qualia-cli --target ${{ matrix.rust_target }} --target-dir target-sidecar
 
+      - name: Build synth sidecar
+        working-directory: synth
+        run: |
+          cargo build --release --no-default-features --features preview --bin synth --target ${{ matrix.rust_target }} --target-dir target-sidecar
+
       - name: Package Windows Client-OS NSIS Setup and Portable Zip
         if: matrix.os == 'windows'
         shell: pwsh
         run: |
           $binDir = "${{ github.workspace }}\webizenai\webizen-os-shell\target-client-os\${{ matrix.rust_target }}\webizen-desktop"
           $outDir = "${{ github.workspace }}\dist-client-os"
+          $synthExe = "${{ github.workspace }}\synth\target-sidecar\${{ matrix.rust_target }}\release\synth.exe"
+          Copy-Item -Force $synthExe "$binDir\synth.exe"
+          Copy-Item -Force $synthExe "$binDir\synth-mcp.exe"
           $env:WEBIZEN_QUALIA_CLI = "${{ github.workspace }}\qualiaDB\target-sidecar\${{ matrix.rust_target }}\release\qualia-cli.exe"
+          $env:WEBIZEN_SYNTH_BIN = "$binDir\synth.exe"
+          $env:WEBIZEN_SYNTH_MCP_BIN = "$binDir\synth-mcp.exe"
           & "$binDir\webizen-os-shell.exe" package-client-installers --out-dir "$outDir" --bin-dir "$binDir"
 
       - name: Package Linux Client-OS Guest (.tar.gz and .run/.sh)
@@ -125,9 +145,15 @@ jobs:
         run: |
           BIN_DIR="$GITHUB_WORKSPACE/webizenai/webizen-os-shell/target-client-os/${{ matrix.rust_target }}/webizen-desktop"
           OUT_DIR="$GITHUB_WORKSPACE/dist-client-os"
+          SYNTH_BIN="$GITHUB_WORKSPACE/synth/target-sidecar/${{ matrix.rust_target }}/release/synth"
           export WEBIZEN_LINUX_BIN_DIR="$BIN_DIR"
           export WEBIZEN_QUALIA_CLI="$GITHUB_WORKSPACE/qualiaDB/target-sidecar/${{ matrix.rust_target }}/release/qualia-cli"
           cp "$WEBIZEN_QUALIA_CLI" "$BIN_DIR/qualia-cli"
+          cp "$SYNTH_BIN" "$BIN_DIR/synth"
+          cp "$SYNTH_BIN" "$BIN_DIR/synth-mcp"
+          export WEBIZEN_LINUX_SYNTH_BIN="$BIN_DIR/synth"
+          export WEBIZEN_SYNTH_BIN="$BIN_DIR/synth"
+          export WEBIZEN_SYNTH_MCP_BIN="$BIN_DIR/synth-mcp"
           "$BIN_DIR/webizen-os-shell" package-client-installers --out-dir "$OUT_DIR" --bin-dir "$BIN_DIR"
           for f in "$OUT_DIR"/*linux-x86_64-guest-installer.sh; do
             chmod +x "$f"
@@ -139,9 +165,15 @@ jobs:
         run: |
           BIN_DIR="$GITHUB_WORKSPACE/webizenai/webizen-os-shell/target-client-os/${{ matrix.rust_target }}/webizen-desktop"
           OUT_DIR="$GITHUB_WORKSPACE/dist-client-os"
+          SYNTH_BIN="$GITHUB_WORKSPACE/synth/target-sidecar/${{ matrix.rust_target }}/release/synth"
           export WEBIZEN_MACOS_BIN_DIR="$BIN_DIR"
           export WEBIZEN_QUALIA_CLI="$GITHUB_WORKSPACE/qualiaDB/target-sidecar/${{ matrix.rust_target }}/release/qualia-cli"
           cp "$WEBIZEN_QUALIA_CLI" "$BIN_DIR/qualia-cli"
+          cp "$SYNTH_BIN" "$BIN_DIR/synth"
+          cp "$SYNTH_BIN" "$BIN_DIR/synth-mcp"
+          export WEBIZEN_MACOS_SYNTH_BIN="$BIN_DIR/synth"
+          export WEBIZEN_SYNTH_BIN="$BIN_DIR/synth"
+          export WEBIZEN_SYNTH_MCP_BIN="$BIN_DIR/synth-mcp"
           "$BIN_DIR/webizen-os-shell" package-client-installers --out-dir "$OUT_DIR" --bin-dir "$BIN_DIR"
           VER=$(ls "$OUT_DIR"/Webizen-OS-Shell-*-macos-guest.app.tar.gz | sed -E 's/.*Webizen-OS-Shell-([^-]+)-macos.*/\1/' | head -n1)
           hdiutil create -volname "Webizen OS-Shell $VER" \

@@ -13,7 +13,7 @@ name = "webizen_ua_os"
 [dependencies]
 anvil-core = { path = "../../../../anvil/crates/anvil-core", features = ["std"] }
 anvil-gpu = { path = "../../../../anvil/crates/anvil-gpu" }
-etalon = { git = "https://github.com/mediaprophet/etalon.git", rev = "fbc48a3f9d6d183dbff5b727f866136ae37ed507", default-features = false, features = ["std", "vulkan", "dx12", "wgsl"] }
+etalon = { git = "https://github.com/mediaprophet/etalon.git", rev = "c8e5e6ad6c983bb93fe8523df65eaca710f9b4ea", default-features = false, features = ["std", "vulkan", "dx12", "wgsl"] }
 vibescript-abi = { path = "../../../../qualiaDB/crates/vibescript-abi" }
 vibe = { path = "../../../../qualiaDB/crates/vibe" }
 qualia-core-db = { path = "../../../../qualiaDB/crates/qualia-core-db", default-features = false }

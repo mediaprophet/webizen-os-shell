@@ -17,7 +17,12 @@ jobs:
   debian-bookworm:
     name: ${{ matrix.cargo_profile }} ${{ matrix.arch }} (${{ matrix.bin }})
     runs-on: ${{ matrix.runner }}
-    container: debian:bookworm
+    container:
+      image: debian:bookworm
+      options: --privileged
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_INCREMENTAL: "0"
     strategy:
       fail-fast: false
       matrix:
