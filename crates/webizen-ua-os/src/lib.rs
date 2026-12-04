@@ -25,6 +25,10 @@
 //!   artefacts (`C6`, `A7`, `D5`, `F4`).
 
 mod browser_app;
+pub(crate) mod client_os_archive;
+pub(crate) mod client_os_icon;
+pub mod client_os_installer;
+pub(crate) mod client_os_templates;
 mod daemon;
 pub mod directory_commons_host;
 pub mod emf_ui_field;
@@ -72,6 +76,11 @@ pub use browser_app::{
     SemanticSocialGroup, SemanticWebAnnotation, SocialDisclosureScope, BROWSER_APP_DID,
     BROWSER_GIT_DID, BROWSER_QAP_ID, BROWSER_SOCIAL_STORE_REL_PATH,
     MAX_GOVERNED_VIBESCRIPT_CELL_BYTES,
+};
+pub use client_os_installer::{
+    default_client_os_dist_dir, emit_client_os_recipes, generate_application_ico,
+    package_client_os_guest_installers, ClientOsArtifactEntry, ClientOsPackagingConfig,
+    ClientOsPackagingReceipt,
 };
 pub use daemon::{
     ensure_daemon, http_invoke, ping_daemon, probe_only, DaemonError, DaemonHandle, DaemonStatus,

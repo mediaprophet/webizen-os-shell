@@ -87,11 +87,7 @@ pub fn ensure_daemon(host: &LoopbackHost, sku: Sku) -> Result<DaemonHandle, Daem
     refuse_if_shell(&binary)?;
 
     let mut cmd = Command::new(&binary);
-    cmd.arg("daemon").arg("start");
-    if sku == Sku::Guest {
-        cmd.arg("--dev");
-    }
-    cmd.arg("--port").arg(host.port.to_string());
+    cmd.args(daemon_start_args(host, sku));
     cmd.env("QUALIA_STORAGE_PATH", &host.storage);
     cmd.env("QUALIA_DATA_DIR", &host.storage);
     #[cfg(windows)]
@@ -229,6 +225,18 @@ pub fn http_invoke(port: u16, id: &str, args: JsonValue) -> Result<HttpInvokeRes
     })
 }
 
+pub(crate) fn daemon_start_args(host: &LoopbackHost, sku: Sku) -> Vec<String> {
+    let mut args = vec!["daemon".to_string(), "start".to_string()];
+    if sku == Sku::Guest {
+        args.push("--dev".to_string());
+    }
+    // Pass `--force` so stale PID files after a reboot never block `:4242` startup.
+    args.push("--force".to_string());
+    args.push("--port".to_string());
+    args.push(host.port.to_string());
+    args
+}
+
 fn resolve_qualia_cli(host: &LoopbackHost) -> Result<PathBuf, DaemonError> {
     if let Ok(p) = std::env::var("WEBIZEN_QUALIA_CLI") {
         let path = PathBuf::from(p.trim());
@@ -245,10 +253,17 @@ fn resolve_qualia_cli(host: &LoopbackHost) -> Result<PathBuf, DaemonError> {
     } else {
         &["qualia-cli"]
     };
-    for name in names {
-        let candidate = host.install_root.join(name);
-        if candidate.is_file() {
-            return Ok(candidate);
+    let search_dirs = [
+        host.install_root.clone(),
+        host.install_root.join("bin"),
+        host.storage.join("bin"),
+    ];
+    for dir in &search_dirs {
+        for name in names {
+            let candidate = dir.join(name);
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
         }
     }
     for extra in sibling_qualia_cli_candidates() {
@@ -258,7 +273,8 @@ fn resolve_qualia_cli(host: &LoopbackHost) -> Result<PathBuf, DaemonError> {
     }
     which("qualia-cli").or_else(|_| {
         Err(DaemonError::NotFound(
-            "qualia-cli not in install_root or PATH (set WEBIZEN_QUALIA_CLI)".into(),
+            "qualia-cli not in install_root, bin/, storage/bin/, or PATH (set WEBIZEN_QUALIA_CLI)"
+                .into(),
         ))
     })
 }
@@ -343,5 +359,62 @@ mod tests {
     #[test]
     fn default_port_matches_qualia() {
         assert_eq!(DEFAULT_DAEMON_PORT, 4242);
+    }
+
+    #[test]
+    fn daemon_start_args_include_force_and_port() {
+        let host = LoopbackHost {
+            daemon_base: "http://127.0.0.1:4242".into(),
+            port: 4242,
+            storage: PathBuf::from("C:/tmp/storage"),
+            install_root: PathBuf::from("C:/tmp/install"),
+            trust: crate::qap_host::TrustRoots::for_storage(Path::new("C:/tmp/storage")),
+        };
+        assert_eq!(
+            daemon_start_args(&host, Sku::Guest),
+            vec!["daemon", "start", "--dev", "--force", "--port", "4242"]
+        );
+        assert_eq!(
+            daemon_start_args(&host, Sku::Appliance),
+            vec!["daemon", "start", "--force", "--port", "4242"]
+        );
+    }
+
+    #[test]
+    fn resolve_qualia_cli_checks_install_root_bin_and_storage_bin() {
+        let root = std::env::temp_dir().join(format!("wz-daemon-resolve-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let install_root = root.join("install");
+        let storage = root.join("storage");
+        std::fs::create_dir_all(install_root.join("bin")).unwrap();
+        std::fs::create_dir_all(storage.join("bin")).unwrap();
+
+        let cli_name = if cfg!(windows) {
+            "qualia-cli.exe"
+        } else {
+            "qualia-cli"
+        };
+        let storage_bin = storage.join("bin").join(cli_name);
+        std::fs::write(&storage_bin, b"storage-bin").unwrap();
+
+        let host = LoopbackHost {
+            daemon_base: "http://127.0.0.1:4242".into(),
+            port: 4242,
+            storage: storage.clone(),
+            install_root: install_root.clone(),
+            trust: crate::qap_host::TrustRoots::for_storage(&storage),
+        };
+        if std::env::var_os("WEBIZEN_QUALIA_CLI").is_none() {
+            assert_eq!(resolve_qualia_cli(&host).unwrap(), storage_bin);
+
+            let install_bin = install_root.join("bin").join(cli_name);
+            std::fs::write(&install_bin, b"install-bin").unwrap();
+            assert_eq!(resolve_qualia_cli(&host).unwrap(), install_bin);
+
+            let install_top = install_root.join(cli_name);
+            std::fs::write(&install_top, b"install-top").unwrap();
+            assert_eq!(resolve_qualia_cli(&host).unwrap(), install_top);
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

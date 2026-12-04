@@ -1,0 +1,161 @@
+name: Webizen OS-Shell Client-OS Guest Release
+
+on:
+  push:
+    branches: ["main", "0.0.41-*"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  client-os-guest:
+    name: Client-OS Guest ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: windows-x86_64
+            os: windows
+            runner: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+          - label: macos-arm64
+            os: macos
+            runner: macos-latest
+            rust_target: aarch64-apple-darwin
+          - label: linux-x86_64
+            os: linux
+            runner: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+
+    steps:
+      - name: Install Linux native desktop dependencies (no WebKit2GTK)
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev libvulkan-dev \
+            libwayland-dev libx11-dev libxkbcommon-dev \
+            libfontconfig1-dev libasound2-dev
+          if dpkg -l | grep -Eqi 'libwebkit2gtk|libjavascriptcoregtk'; then
+            echo "WebKit2GTK / JavaScriptCore must not be installed for native os-shell" >&2
+            exit 1
+          fi
+
+      - name: Ensure NSIS is available on Windows
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
+            choco install nsis -y
+          }
+
+      - name: Checkout webizen-os-shell
+        uses: actions/checkout@v4
+        with:
+          path: webizenai/webizen-os-shell
+
+      - name: Checkout Aether
+        uses: actions/checkout@v4
+        with:
+          repository: mediaprophet/Aether
+          path: Aether
+
+      - name: Checkout etalon
+        uses: actions/checkout@v4
+        with:
+          repository: mediaprophet/etalon
+          ref: 0.0.41.3
+          path: etalon
+
+      - name: Checkout QualiaDB
+        uses: actions/checkout@v4
+        with:
+          repository: mediaprophet/qualiaDB
+          ref: 0.0.41.3
+          path: qualiaDB
+
+      - name: Checkout hypermedia-production
+        uses: actions/checkout@v4
+        with:
+          repository: mediaprophet/hypermedia-production
+          ref: 0.0.41.3
+          path: hypermedia-production
+
+      - name: Checkout anvil
+        uses: actions/checkout@v4
+        with:
+          repository: mediaprophet/anvil
+          path: anvil
+
+      - name: Setup Rust toolchain
+        run: |
+          rustup target add ${{ matrix.rust_target }}
+
+      - name: Build webizen-os-shell and webizen-hostd
+        working-directory: webizenai/webizen-os-shell
+        run: |
+          cargo build --manifest-path Cargo.toml \
+            --profile webizen-desktop \
+            --bin webizen-os-shell \
+            --bin webizen-hostd \
+            --features webizen-native-desktop \
+            --target ${{ matrix.rust_target }} \
+            --target-dir target-client-os
+
+      - name: Build qualia-cli sidecar
+        working-directory: qualiaDB
+        run: |
+          cargo build --release -p qualia-cli --target ${{ matrix.rust_target }} --target-dir target-sidecar
+
+      - name: Package Windows Client-OS NSIS Setup and Portable Zip
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          $binDir = "${{ github.workspace }}\webizenai\webizen-os-shell\target-client-os\${{ matrix.rust_target }}\webizen-desktop"
+          $outDir = "${{ github.workspace }}\dist-client-os"
+          $env:WEBIZEN_QUALIA_CLI = "${{ github.workspace }}\qualiaDB\target-sidecar\${{ matrix.rust_target }}\release\qualia-cli.exe"
+          & "$binDir\webizen-os-shell.exe" package-client-installers --out-dir "$outDir" --bin-dir "$binDir"
+
+      - name: Package Linux Client-OS Guest (.tar.gz and .run/.sh)
+        if: matrix.os == 'linux'
+        run: |
+          BIN_DIR="$GITHUB_WORKSPACE/webizenai/webizen-os-shell/target-client-os/${{ matrix.rust_target }}/webizen-desktop"
+          OUT_DIR="$GITHUB_WORKSPACE/dist-client-os"
+          export WEBIZEN_LINUX_BIN_DIR="$BIN_DIR"
+          export WEBIZEN_QUALIA_CLI="$GITHUB_WORKSPACE/qualiaDB/target-sidecar/${{ matrix.rust_target }}/release/qualia-cli"
+          cp "$WEBIZEN_QUALIA_CLI" "$BIN_DIR/qualia-cli"
+          "$BIN_DIR/webizen-os-shell" package-client-installers --out-dir "$OUT_DIR" --bin-dir "$BIN_DIR"
+          for f in "$OUT_DIR"/*linux-x86_64-guest-installer.sh; do
+            chmod +x "$f"
+            cp "$f" "${f%.sh}.run"
+          done
+
+      - name: Package macOS Client-OS Guest (.app.tar.gz and .dmg)
+        if: matrix.os == 'macos'
+        run: |
+          BIN_DIR="$GITHUB_WORKSPACE/webizenai/webizen-os-shell/target-client-os/${{ matrix.rust_target }}/webizen-desktop"
+          OUT_DIR="$GITHUB_WORKSPACE/dist-client-os"
+          export WEBIZEN_MACOS_BIN_DIR="$BIN_DIR"
+          export WEBIZEN_QUALIA_CLI="$GITHUB_WORKSPACE/qualiaDB/target-sidecar/${{ matrix.rust_target }}/release/qualia-cli"
+          cp "$WEBIZEN_QUALIA_CLI" "$BIN_DIR/qualia-cli"
+          "$BIN_DIR/webizen-os-shell" package-client-installers --out-dir "$OUT_DIR" --bin-dir "$BIN_DIR"
+          VER=$(ls "$OUT_DIR"/Webizen-OS-Shell-*-macos-guest.app.tar.gz | sed -E 's/.*Webizen-OS-Shell-([^-]+)-macos.*/\1/' | head -n1)
+          hdiutil create -volname "Webizen OS-Shell $VER" \
+            -srcfolder "$OUT_DIR/staging/macos" \
+            -ov -format UDZO \
+            "$OUT_DIR/Webizen-OS-Shell-$VER-macos-arm64.dmg"
+
+      - name: Upload Client-OS Guest artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: webizen-os-shell-client-os-${{ matrix.label }}
+          path: |
+            dist-client-os/Webizen-OS-Shell-*
+            dist-client-os/client-os-packaging-receipt.json
+            dist-client-os/guest-bundle-manifest.json
+            dist-client-os/LICENSE-BOUNDARY.md
+          if-no-files-found: error

@@ -14,8 +14,9 @@ use app::App;
 use state::init_session;
 use std::path::PathBuf;
 use webizen_ua_os::{
-    generate_dual_sku_delivery_artifacts, generate_tri_target_debian_suite, run_updater,
-    upgrade_browser_product_independent, DeviceSession, UpdateAction,
+    default_client_os_dist_dir, generate_dual_sku_delivery_artifacts,
+    generate_tri_target_debian_suite, package_client_os_guest_installers, run_updater,
+    upgrade_browser_product_independent, ClientOsPackagingConfig, DeviceSession, UpdateAction,
 };
 
 fn root() -> Element {
@@ -75,6 +76,45 @@ fn main() {
                 }
                 Err(e) => {
                     eprintln!("update-browser failed: {e}");
+                    std::process::exit(1);
+                }
+            }
+        } else if first == "package-client-installers" {
+            let mut out_dir = None;
+            let mut target_bin_dir = None;
+            let mut idx = 1;
+            while idx < args.len() {
+                match args[idx].as_str() {
+                    "--out-dir" if idx + 1 < args.len() => {
+                        out_dir = Some(PathBuf::from(&args[idx + 1]));
+                        idx += 2;
+                    }
+                    "--bin-dir" if idx + 1 < args.len() => {
+                        target_bin_dir = Some(PathBuf::from(&args[idx + 1]));
+                        idx += 2;
+                    }
+                    other if !other.starts_with('-') && out_dir.is_none() => {
+                        out_dir = Some(PathBuf::from(other));
+                        idx += 1;
+                    }
+                    _ => idx += 1,
+                }
+            }
+            let config = ClientOsPackagingConfig {
+                output_dir: out_dir.unwrap_or_else(|| default_client_os_dist_dir(&session.host)),
+                compile_archives_and_setup: true,
+                target_bin_dir,
+            };
+            match package_client_os_guest_installers(&session.host, &session.gpu, &config) {
+                Ok(receipt) => {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&receipt).unwrap_or_default()
+                    );
+                    std::process::exit(0);
+                }
+                Err(e) => {
+                    eprintln!("package-client-installers failed: {e}");
                     std::process::exit(1);
                 }
             }

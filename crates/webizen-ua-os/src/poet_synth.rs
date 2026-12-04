@@ -8,12 +8,12 @@
 //!      `GraphDatabase.volume_commit` to the local QualiaDB `:4242/invoke` sidecar.
 //!    - Runs deterministic document token/sentence/gazetteer analysis and seals
 //!      48-byte parity-checked `NQuin48` span annotations.
-//! 2. **Integrated Hypermedia Production (Synth 400-Morphism Studio) & Native Etalon Providers**:
+//! 2. **Integrated Hypermedia Production (Synth 432-Morphism Studio) & Native Etalon Providers**:
 //!    - Directly hosts all 11 native Etalon/Qualia `vibescript-abi` extension providers
 //!      (`mech`, `gpu`, `forge`, `render`, `signal`, `sense`, `p64`, `nquin`, `infer`,
 //!      `qgraph`, `modality`) under `TargetProfileMask::NATIVE_DESKTOP`.
-//!    - Exposes the 400-morphism `hypermedia.*` production catalog (`150` baseline + `250`
-//!      expansion across `58` categories and `1,200` `NQuin48` contract facts) and executes
+//!    - Exposes the 432-morphism `hypermedia.*` production catalog (`150` baseline + `282`
+//!      expansion across `58` categories and `1,296` `NQuin48` contract facts) and executes
 //!      `.vibe` asset-production scripts into `.hmc` (`QBDL`), `.10d` (`HOLO` `0x0306` v2),
 //!      and `.q42` packages directly from the OS-Shell.
 //! 3. **Unified Local SLD/LLM Vault Discovery (`S1`/`S2`)**:
@@ -33,21 +33,21 @@ use vibe::{
 };
 use vibescript_abi::{NQuin48, TargetProfileMask};
 
-/// Baseline `hypermedia.*` morphisms prior to the 250-morphism expansion.
+/// Baseline `hypermedia.*` morphisms prior to the 282-morphism expansion.
 pub const HYPERMEDIA_BASELINE_MORPHISM_COUNT: usize = 150;
 
-/// Expansion `hypermedia.*` morphisms added across specialised domains (`WP-01..WP-40`).
-pub const HYPERMEDIA_EXPANSION_MORPHISM_COUNT: usize = 250;
+/// Expansion `hypermedia.*` morphisms added across specialised domains (`WP-01..WP-40` + Wave 3B).
+pub const HYPERMEDIA_EXPANSION_MORPHISM_COUNT: usize = 282;
 
 /// Total number of mathematical/physical morphism categories in the Synth ontology.
 pub const HYPERMEDIA_CATEGORY_COUNT: usize = 58;
 
-/// Total parity-checked `NQuin48` contract facts backing the 400-morphism catalog.
-pub const HYPERMEDIA_ONTOLOGY_NQUINS: usize = 1_200;
+/// Total parity-checked `NQuin48` contract facts backing the 432-morphism catalog.
+pub const HYPERMEDIA_ONTOLOGY_NQUINS: usize = 1_296;
 
 /// Total count of `hypermedia.*` production morphisms across the 12 domain pillars
-/// (`150` baseline + `250` expansion across `58` categories and `1,200` `NQuin48` facts).
-pub const HYPERMEDIA_MORPHISM_COUNT: usize = 400;
+/// (`150` baseline + `282` expansion across `58` categories and `1,296` `NQuin48` facts).
+pub const HYPERMEDIA_MORPHISM_COUNT: usize = 432;
 
 /// One reactive VibeScript cell in the native Poet workbench.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -561,8 +561,8 @@ pub fn list_native_vibe_providers() -> Vec<NativeProviderSummary> {
     out
 }
 
-/// Catalog of the 400 `hypermedia.*` production morphisms (`150` baseline + `250` expansion
-/// across `58` categories and `1,200` `NQuin48` contract facts) grouped into 12 domain pillars
+/// Catalog of the 432 `hypermedia.*` production morphisms (`150` baseline + `282` expansion
+/// across `58` categories and `1,296` `NQuin48` contract facts) grouped into 12 domain pillars
 /// integrated into the Poet & Hypermedia Workbench.
 pub fn hypermedia_pillar_catalog() -> &'static [HypermediaPillarSummary] {
     &[
@@ -574,9 +574,9 @@ pub fn hypermedia_pillar_catalog() -> &'static [HypermediaPillarSummary] {
         },
         HypermediaPillarSummary {
             domain: "hypermedia.locus",
-            morphism_count: 54,
-            containers: ".10d (HOLO 0x0306 v2) / AREF / IOVR / INST",
-            description: "Holographic 10D v2 phase-space SDFs, scale-space harmonic LODs (k=0..K), two-tier assemblies, DDG/Poisson, section metrology, focus graphs, and BIM/CSG.",
+            morphism_count: 66,
+            containers: ".10d (HOLO 0x0306 v2) / AREF / IOVR / INST / .glb",
+            description: "Holographic 10D v2 phase-space SDFs, scale-space harmonic LODs (k=0..K), two-tier assemblies, half-space convex shells, TSDF/surfel fusion, assembly clearance, cavity enclosure, DDG/Poisson, and BIM/CSG.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.kinetics",
@@ -586,15 +586,15 @@ pub fn hypermedia_pillar_catalog() -> &'static [HypermediaPillarSummary] {
         },
         HypermediaPillarSummary {
             domain: "hypermedia.surface",
-            morphism_count: 28,
+            morphism_count: 32,
             containers: ".m64 (Codec 3 BLAKE3) / MAT4",
-            description: "64-byte physical matter/tissue strata, SGGX microflakes, spectral leaf biophysics, passivity & homogenization, and layered PBR materials.",
+            description: "64-byte physical matter/tissue strata, SGGX microflakes, EMF material bindings, compressed standpoint atlases, passivity & homogenization, and layered PBR materials.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.radiance",
-            morphism_count: 48,
+            morphism_count: 50,
             containers: ".10d / .png / .exr",
-            description: "Spectral colour & metamer kernels, camera raw grading, raymarched HOLO previews, super-resolution, SDFGI, and radiance tracing.",
+            description: "Spectral colour & metamer kernels, camera raw grading, raymarched HOLO previews, multimodal standpoint sheets, multi-backend shader verification, super-resolution, SDFGI, and radiance tracing.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.acoustics",
@@ -604,27 +604,27 @@ pub fn hypermedia_pillar_catalog() -> &'static [HypermediaPillarSummary] {
         },
         HypermediaPillarSummary {
             domain: "hypermedia.electromagnetics",
-            morphism_count: 20,
+            morphism_count: 26,
             containers: ".emf (Q42EMF64 v2)",
-            description: "8x8x8 Hilbert electromagnetic & bio-field bricks, 3D Maxwell Yee FDTD, SAR/ISAR tomography, Poynting flux, and Stokes polarization.",
+            description: "8x8x8 Hilbert electromagnetic & bio-field bricks, PROSPECT leaf spectral synthesis, Jakob-Hanika basis, Mueller surface sheaves, observer standpoints, 3D Maxwell Yee FDTD, SAR/ISAR tomography, Poynting flux, and Stokes polarization.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.geodesy",
-            morphism_count: 28,
+            morphism_count: 33,
             containers: ".m64 (GRM3) / .q42",
-            description: "GeoSPARQL, rivers & hydrological Shallow-Water Equations, terrain erosion solvers, situated place-time datacubes, and Hilbert geospatial strata.",
+            description: "GeoSPARQL, rivers & hydrological Shallow-Water Equations, terrain erosion solvers, canopy shadow pyramids, biosphere LiDAR/ecophysiology coupling, situated place-time datacubes, and Hilbert geospatial strata.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.discourse",
-            morphism_count: 48,
-            containers: ".hcf / .q42 / QECP .pdf",
-            description: "Context Markup Language (CML), academic TeX, symbolic CAS, econometrics, semantic instruments, evidence fragments, C2PA QECP PDFs, and review galleries.",
+            morphism_count: 49,
+            containers: ".hcf / .q42 / QECP .pdf / .svg",
+            description: "Context Markup Language (CML), academic TeX, HLR blueprint projections, symbolic CAS, econometrics, semantic instruments, evidence fragments, C2PA QECP PDFs, and review galleries.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.chronicle",
-            morphism_count: 28,
+            morphism_count: 30,
             containers: ".hmc (QBDL) / .q42j",
-            description: "Tabular grid/ODS engines, office codecs, HbbTV/broadcast timelines, landed-cost/portfolio analysis, Q42 journals, and fiduciary contribution ledgers.",
+            description: "Tabular grid/ODS engines, office codecs, multi-tier HMC sealing, zero-heap sentinel audits, HbbTV/broadcast timelines, landed-cost/portfolio analysis, Q42 journals, and fiduciary contribution ledgers.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.vector",
@@ -726,8 +726,9 @@ pub fn produce_hypermedia_vibe(
     if let Some(synth_bin) = locate_synth_cli_binary(host) {
         let hmc_out = out_dir.join(format!("{job_slug}.hmc"));
         let html_out = out_dir.join(format!("{job_slug}.html"));
-        let output = Command::new(&synth_bin)
-            .arg("produce-present")
+        let synth_input_root = resolve_synth_input_root(&host.storage, &script_path);
+        let mut cmd = Command::new(&synth_bin);
+        cmd.arg("produce-present")
             .arg("--source")
             .arg(&script_path)
             .arg("--out-hmc")
@@ -736,9 +737,15 @@ pub fn produce_hypermedia_vibe(
             .arg(&html_out)
             .arg("--export-dir")
             .arg(&out_dir)
-            .env("SYNTH_INPUT_ROOT", r"C:\github")
-            .env("SYNTH_OUTPUT_ROOT", &out_dir)
-            .output();
+            .env("SYNTH_INPUT_ROOT", &synth_input_root)
+            .env("SYNTH_OUTPUT_ROOT", &out_dir);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let output = cmd.output();
 
         if let Ok(out) = output {
             if out.status.success() {
@@ -823,17 +830,44 @@ pub fn export_theme_cartridge_hmc(
     receipt
 }
 
+fn resolve_synth_input_root(storage: &Path, script_path: &Path) -> PathBuf {
+    if let Ok(env_root) = std::env::var("SYNTH_INPUT_ROOT") {
+        let trimmed = env_root.trim();
+        if !trimmed.is_empty() {
+            let candidate = PathBuf::from(trimmed);
+            let script_canon = script_path
+                .canonicalize()
+                .unwrap_or_else(|_| script_path.to_path_buf());
+            let candidate_canon = candidate.canonicalize().unwrap_or_else(|_| candidate.clone());
+            if script_canon.starts_with(&candidate_canon) {
+                return candidate;
+            }
+        }
+    }
+    storage.to_path_buf()
+}
+
 fn locate_synth_cli_binary(host: &LoopbackHost) -> Option<PathBuf> {
+    if let Ok(explicit) = std::env::var("WEBIZEN_SYNTH_BIN") {
+        let path = PathBuf::from(explicit.trim());
+        if path.is_file() {
+            return Some(path);
+        }
+    }
     let exe_name = if cfg!(windows) { "synth.exe" } else { "synth" };
-    let beside = host.install_root.join(exe_name);
-    if beside.is_file() {
-        return Some(beside);
+    for candidate in [
+        host.install_root.join(exe_name),
+        host.install_root.join("bin").join(exe_name),
+    ] {
+        if candidate.is_file() {
+            return Some(candidate);
+        }
     }
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     if let Some(github) = manifest.ancestors().nth(4) {
         for rel in [
-            "synth/target-prod/debug",
             "synth/target-prod/release",
+            "synth/target-prod/debug",
             "synth/target/release",
         ] {
             let candidate = github.join(rel).join(exe_name);
@@ -889,14 +923,25 @@ mod tests {
     }
 
     #[test]
-    fn hypermedia_pillars_sum_to_400_morphisms() {
+    fn hypermedia_pillars_sum_to_432_morphisms() {
         let total: usize = hypermedia_pillar_catalog()
             .iter()
             .map(|p| p.morphism_count)
             .sum();
-        assert_eq!(HYPERMEDIA_MORPHISM_COUNT, 400);
-        assert_eq!(total, 400);
+        assert_eq!(HYPERMEDIA_BASELINE_MORPHISM_COUNT, 150);
+        assert_eq!(HYPERMEDIA_EXPANSION_MORPHISM_COUNT, 282);
+        assert_eq!(HYPERMEDIA_CATEGORY_COUNT, 58);
+        assert_eq!(HYPERMEDIA_ONTOLOGY_NQUINS, 1_296);
+        assert_eq!(HYPERMEDIA_MORPHISM_COUNT, 432);
+        assert_eq!(total, 432);
         assert_eq!(total, HYPERMEDIA_MORPHISM_COUNT);
+    }
+
+    #[test]
+    fn resolve_synth_input_root_defaults_to_storage_outside_github_tree() {
+        let storage = PathBuf::from(r"C:\Users\Example\AppData\Local\Webizen\storage");
+        let script = storage.join("production").join("demo").join("demo.vibe");
+        assert_eq!(resolve_synth_input_root(&storage, &script), storage);
     }
 
     #[test]

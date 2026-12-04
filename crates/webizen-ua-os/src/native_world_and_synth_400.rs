@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Timothy Charles Holborn.
 // SPDX-License-Identifier: CC-BY-NC-ND-4.0
 
-//! Directory-gated 400-morphism Synth discovery, "My Agents" `.qar` provenance,
+//! Directory-gated 432-morphism Synth discovery, "My Agents" `.qar` provenance,
 //! and native `webizen.au` QualiaPortal surface routing (`WP-NP-08`).
 
 use crate::browser_app::BrowserExecutionMode;
@@ -124,7 +124,7 @@ pub struct WebizenAuNativeSurfaceDescriptor {
 }
 
 /// Probe whether standalone Webizen AI Synth (`127.0.0.1:8787+`) is running alongside
-/// the in-process 400-morphism workbench without swallowing standalone Synth.
+/// the in-process 432-morphism workbench without swallowing standalone Synth.
 pub fn discover_synth_service_status(preferred_port: Option<u16>) -> SynthServiceStatus {
     let base = preferred_port.unwrap_or(SYNTH_STANDALONE_DEFAULT_PORT);
     let ports = [base, base.saturating_add(1), base.saturating_add(2)];
@@ -384,11 +384,11 @@ mod tests {
     }
 
     #[test]
-    fn synth_discovery_reports_400_morphisms_and_cc_by_nc_nd_notice() {
+    fn synth_discovery_reports_432_morphisms_and_cc_by_nc_nd_notice() {
         let status = discover_synth_service_status(Some(59_877));
-        assert_eq!(status.in_process_morphisms, 400);
+        assert_eq!(status.in_process_morphisms, 432);
         assert_eq!(status.categories, 58);
-        assert_eq!(status.ontology_nquins, 1_200);
+        assert_eq!(status.ontology_nquins, 1_296);
         assert!(status.license_notice.contains("CC-BY-NC-ND-4.0"));
     }
 

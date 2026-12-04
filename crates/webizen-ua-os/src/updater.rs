@@ -104,6 +104,8 @@ pub struct DualSkuPackagingReceipt {
     pub debian_overlay_dir: PathBuf,
     pub systemd_units: Vec<String>,
     pub hardware_attested_vault_advertised: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_os_recipes: Option<crate::client_os_installer::ClientOsPackagingReceipt>,
 }
 
 /// Verify signatures and governance against the caller's trusted local fabric.
@@ -586,6 +588,26 @@ fn verify_or_stage_update(
     manifest_path: &Path,
     staged_new: &Path,
 ) -> Result<(PathBuf, String), String> {
+    verify_or_stage_update_with(
+        host,
+        sku,
+        action,
+        candidate_binary,
+        manifest_path,
+        staged_new,
+        authorize_update,
+    )
+}
+
+fn verify_or_stage_update_with(
+    host: &LoopbackHost,
+    sku: Sku,
+    action: UpdateAction,
+    candidate_binary: Option<&Path>,
+    manifest_path: &Path,
+    staged_new: &Path,
+    authorize: impl Fn(Sku, &UpdateManifest, &str) -> Result<(), String>,
+) -> Result<(PathBuf, String), String> {
     let manifest: UpdateManifest = read_update_json(manifest_path)?;
     validate_manifest_fields(&manifest)?;
     if manifest.sku != sku.as_str() {
@@ -609,7 +631,7 @@ fn verify_or_stage_update(
 
     if appliance || action == UpdateAction::Verify {
         let digest = digest_and_copy(&mut input, &mut io::sink())?;
-        authorize_update(sku, &manifest, &digest)?;
+        authorize(sku, &manifest, &digest)?;
         let message = if appliance {
             "Authenticated host quorum and package digest for admission. APT handles package installation."
         } else {
@@ -621,12 +643,13 @@ fn verify_or_stage_update(
         ));
     }
 
-    let exe_name = if cfg!(windows) {
-        "webizen-os-shell.exe"
+    let (exe_name, prev_name) = if cfg!(windows) {
+        ("webizen-os-shell.exe", "webizen-os-shell.exe.prev")
     } else {
-        "webizen-os-shell"
+        ("webizen-os-shell", "webizen-os-shell.prev")
     };
     let target_exe = host.install_root.join(exe_name);
+    let prev_exe = host.install_root.join(prev_name);
     if target_exe
         .canonicalize()
         .ok()
@@ -634,33 +657,89 @@ fn verify_or_stage_update(
     {
         return Err("The running executable cannot serve as the staged update candidate".into());
     }
-    let scratch = ScratchDirectory::create(&host.install_root, "update")?;
-    let temp_candidate = scratch.path.join("candidate.bin");
-    let mut output = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temp_candidate)
-        .map_err(|error| format!("Cannot stage update artifact: {error}"))?;
-    let digest = digest_and_copy(&mut input, &mut output)?;
-    drop(input);
-    authorize_update(sku, &manifest, &digest)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
+
+    let using_already_staged = candidate.canonicalize().ok() == staged_new.canonicalize().ok()
+        && staged_new.is_file();
+
+    let digest = if using_already_staged && action == UpdateAction::Apply {
+        let digest = digest_and_copy(&mut input, &mut io::sink())?;
+        drop(input);
+        authorize(sku, &manifest, &digest)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(staged_new, fs::Permissions::from_mode(0o755))
+                .map_err(|error| format!("Cannot set staged executable permissions: {error}"))?;
+        }
+        digest
+    } else {
+        let scratch = ScratchDirectory::create(&host.install_root, "update")?;
+        let temp_candidate = scratch.path.join("candidate.bin");
+        let mut output = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_candidate)
+            .map_err(|error| format!("Cannot stage update artifact: {error}"))?;
+        let digest = digest_and_copy(&mut input, &mut output)?;
+        drop(input);
+        authorize(sku, &manifest, &digest)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            output
+                .set_permissions(fs::Permissions::from_mode(0o755))
+                .map_err(|error| format!("Cannot set staged executable permissions: {error}"))?;
+        }
         output
-            .set_permissions(fs::Permissions::from_mode(0o755))
-            .map_err(|error| format!("Cannot set staged executable permissions: {error}"))?;
+            .sync_all()
+            .map_err(|error| format!("Cannot sync staged update: {error}"))?;
+        drop(output);
+        fs::rename(&temp_candidate, staged_new)
+            .map_err(|error| format!("Cannot publish verified .new update: {error}"))?;
+        digest
+    };
+
+    if action == UpdateAction::Apply {
+        swap_staged_guest_executable(staged_new, &target_exe, &prev_exe)?;
+        return Ok((
+            target_exe,
+            format!(
+                "Applied verified update v{} with SHA3-256 {}; rollback preserved at {}",
+                manifest.version,
+                digest,
+                prev_exe.display()
+            ),
+        ));
     }
-    output
-        .sync_all()
-        .map_err(|error| format!("Cannot sync staged update: {error}"))?;
-    drop(output);
-    fs::rename(&temp_candidate, staged_new)
-        .map_err(|error| format!("Cannot publish verified .new update: {error}"))?;
+
     Ok((
         staged_new.to_path_buf(),
         format!("Staged verified update with SHA3-256 {digest}"),
     ))
+}
+
+fn swap_staged_guest_executable(
+    staged_new: &Path,
+    target_exe: &Path,
+    prev_exe: &Path,
+) -> Result<(), String> {
+    let moved_prev = if target_exe.exists() {
+        if prev_exe.exists() {
+            let _ = fs::remove_file(prev_exe);
+        }
+        fs::rename(target_exe, prev_exe)
+            .map_err(|error| format!("Cannot preserve .prev rollback executable: {error}"))?;
+        true
+    } else {
+        false
+    };
+    if let Err(error) = fs::rename(staged_new, target_exe) {
+        if moved_prev {
+            let _ = fs::rename(prev_exe, target_exe);
+        }
+        return Err(format!("Cannot activate verified .new update: {error}"));
+    }
+    Ok(())
 }
 
 fn authorize_update(
@@ -795,44 +874,10 @@ pub fn generate_dual_sku_delivery_artifacts(
     )
     .map_err(|e| e.to_string())?;
 
-    // 2. SKU A — Guest Shell Binary Installer Manifest (`C6`)
-    // N4 gate: only advertise hardware-attested vault if live Anvil NP64 supports it.
-    let attestation_claim = if gpu.may_advertise_hardware_attested_vault {
-        "hardware-attested vault"
-    } else {
-        "OS-user vault isolation (Anvil NP64 hardware-attestation gate closed on this host)"
-    };
-
-    let guest_manifest = serde_json::json!({
-        "schema": "webizen.guest-installer-bundle/v1",
-        "sku": "guest",
-        "version": env!("CARGO_PKG_VERSION"),
-        "license_ring_b": "CC BY-NC-ND 4.0",
-        "license_ring_c_worker": "MPL-2.0 (sibling process only; never linked into Ring B)",
-        "targets": ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-apple-darwin"],
-        "binaries": [
-            {
-                "name": "webizen-os-shell",
-                "role": "Aether-native Etalon GPU spatial shell + integrated Poet & Hypermedia workbench"
-            },
-            {
-                "name": "qualia-cli",
-                "role": "QualiaDB loopback sidecar daemon (127.0.0.1:4242) owning .q42 volumes, 42 MiB SlgArena Sentinel, and local SLD/LLM inference"
-            },
-            {
-                "name": "www-engine-worker",
-                "role": "Optional Ring C MPL-2.0 old-web engine sibling worker (copied RGBA frames over IPC; worker-abi.json)"
-            }
-        ],
-        "updater_vendor_trust_key_file_env": "WEBIZEN_VENDOR_UPDATE_PUBKEY_FILE",
-        "vault_isolation": attestation_claim,
-    });
-    let guest_manifest_path = guest_dir.join("guest-bundle-manifest.json");
-    fs::write(
-        &guest_manifest_path,
-        serde_json::to_string_pretty(&guest_manifest).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
+    // 2. SKU A — Guest Client-OS Installer Recipes (`C6`)
+    let client_os_recipes =
+        crate::client_os_installer::emit_client_os_recipes(host, gpu, &guest_dir)?;
+    let guest_manifest_path = client_os_recipes.guest_manifest_path.clone();
 
     // 3. SKU B — Debian 13 Trixie Linux User-Agent OS Appliance Overlay (`D5` + `F4`)
     let qualiadb_service = r#"[Unit]
@@ -975,10 +1020,11 @@ fi
             "webizen.target".into(),
         ],
         hardware_attested_vault_advertised: gpu.may_advertise_hardware_attested_vault,
+        client_os_recipes: Some(client_os_recipes),
     })
 }
 
-fn render_three_ring_license_boundary() -> String {
+pub(crate) fn render_three_ring_license_boundary() -> String {
     String::from(
         "# Webizen / QualiaDB Three-Ring Licence Boundary (`A7` / `KD-19`)\n\n\
          Copyright (c) 2026 Timothy Charles Holborn <timothy.holborn@gmail.com>\n\n\
@@ -990,7 +1036,7 @@ fn render_three_ring_license_boundary() -> String {
     )
 }
 
-fn sha3_256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha3_256_hex(bytes: &[u8]) -> String {
     let mut h = Sha3_256::new();
     h.update(bytes);
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
@@ -1201,10 +1247,155 @@ mod tests {
             generate_dual_sku_delivery_artifacts(&host, &gpu).expect("delivery artifacts");
         assert!(receipt.license_boundary_path.is_file());
         assert!(receipt.guest_manifest_path.is_file());
+        assert!(receipt
+            .client_os_recipes
+            .as_ref()
+            .is_some_and(|r| r.nsis_script_path.is_file() && r.icon_path.is_file()));
         assert_eq!(receipt.systemd_units.len(), 4);
 
         let check = run_updater(&host, Sku::Guest, UpdateAction::Check, None);
         assert!(check.ok);
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn guest_apply_swaps_staged_new_into_active_exe_and_preserves_prev_rollback() {
+        let tmp = ScratchDirectory::create(&std::env::temp_dir(), "test-apply-swap").unwrap();
+        let host = LoopbackHost {
+            daemon_base: "http://127.0.0.1:4242".into(),
+            port: 4242,
+            storage: tmp.path.clone(),
+            install_root: tmp.path.clone(),
+            trust: TrustRoots::for_storage(&tmp.path),
+        };
+        let (exe_name, new_name, prev_name) = if cfg!(windows) {
+            (
+                "webizen-os-shell.exe",
+                "webizen-os-shell.exe.new",
+                "webizen-os-shell.exe.prev",
+            )
+        } else {
+            (
+                "webizen-os-shell",
+                "webizen-os-shell.new",
+                "webizen-os-shell.prev",
+            )
+        };
+        let active_exe = tmp.path.join(exe_name);
+        let staged_new = tmp.path.join(new_name);
+        let prev_exe = tmp.path.join(prev_name);
+        let old_bytes = b"webizen-os-shell-0.0.40-binary";
+        let new_bytes = b"webizen-os-shell-0.0.41-binary";
+        fs::write(&active_exe, old_bytes).unwrap();
+        fs::write(&staged_new, new_bytes).unwrap();
+
+        let manifest = UpdateManifest {
+            version: "0.0.41".into(),
+            sku: "guest".into(),
+            artifact_name: exe_name.into(),
+            sha3_256_hex: sha3_256_hex(new_bytes),
+            signature_hex: "00".repeat(64),
+            pubkey_hex: "11".repeat(32),
+            quorum: None,
+        };
+        let manifest_path = tmp.path.join("update-manifest.json");
+        fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+
+        let (applied_path, detail) = verify_or_stage_update_with(
+            &host,
+            Sku::Guest,
+            UpdateAction::Apply,
+            None,
+            &manifest_path,
+            &staged_new,
+            |sku, m, digest| {
+                assert_eq!(sku, Sku::Guest);
+                assert_eq!(m.sha3_256_hex, digest);
+                Ok(())
+            },
+        )
+        .expect("verified guest apply swaps .new into active executable");
+
+        assert_eq!(applied_path, active_exe);
+        assert!(detail.contains("rollback preserved"));
+        assert_eq!(fs::read(&active_exe).unwrap(), new_bytes);
+        assert_eq!(fs::read(&prev_exe).unwrap(), old_bytes);
+        assert!(!staged_new.exists());
+
+        // Also exercise the full `run_updater(..., UpdateAction::Apply, None)` cryptographic path
+        // when OpenSSL 3 is available on the host.
+        if let Ok(openssl) = openssl_verifier() {
+            let key_dir = ScratchDirectory::create(&std::env::temp_dir(), "test-apply-key").unwrap();
+            let priv_pem = key_dir.path.join("vendor.pem");
+            let pub_der = key_dir.path.join("vendor_pub.der");
+            let msg_bin = key_dir.path.join("msg.bin");
+            let sig_bin = key_dir.path.join("sig.bin");
+            let pub_hex_file = key_dir.path.join("vendor_pub.hex");
+
+            let next_bytes = b"webizen-os-shell-0.0.42-signed-binary";
+            fs::write(&staged_new, next_bytes).unwrap();
+
+            assert!(Command::new(&openssl)
+                .args(["genpkey", "-algorithm", "ED25519", "-out"])
+                .arg(&priv_pem)
+                .status()
+                .unwrap()
+                .success());
+            assert!(Command::new(&openssl)
+                .args(["pkey", "-in"])
+                .arg(&priv_pem)
+                .args(["-pubout", "-outform", "DER", "-out"])
+                .arg(&pub_der)
+                .status()
+                .unwrap()
+                .success());
+            let der = fs::read(&pub_der).unwrap();
+            assert_eq!(der.len(), 44);
+            let pubkey_hex: String = der[12..44].iter().map(|b| format!("{b:02x}")).collect();
+            fs::write(&pub_hex_file, &pubkey_hex).unwrap();
+
+            let mut signed_manifest = UpdateManifest {
+                version: "0.0.42".into(),
+                sku: "guest".into(),
+                artifact_name: exe_name.into(),
+                sha3_256_hex: sha3_256_hex(next_bytes),
+                signature_hex: String::new(),
+                pubkey_hex: pubkey_hex.clone(),
+                quorum: None,
+            };
+            let payload = vendor_update_signing_payload(&signed_manifest).unwrap();
+            fs::write(&msg_bin, &payload).unwrap();
+            assert!(Command::new(&openssl)
+                .args(["pkeyutl", "-sign", "-rawin", "-inkey"])
+                .arg(&priv_pem)
+                .arg("-in")
+                .arg(&msg_bin)
+                .arg("-out")
+                .arg(&sig_bin)
+                .status()
+                .unwrap()
+                .success());
+            let sig = fs::read(&sig_bin).unwrap();
+            signed_manifest.signature_hex = sig.iter().map(|b| format!("{b:02x}")).collect();
+            fs::write(&manifest_path, serde_json::to_vec(&signed_manifest).unwrap()).unwrap();
+
+            static VENDOR_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+            let _guard = VENDOR_ENV_LOCK.lock().unwrap();
+            let prev_env = std::env::var_os("WEBIZEN_VENDOR_UPDATE_PUBKEY_FILE");
+            std::env::set_var("WEBIZEN_VENDOR_UPDATE_PUBKEY_FILE", &pub_hex_file);
+            let receipt = run_updater(&host, Sku::Guest, UpdateAction::Apply, None);
+            match prev_env {
+                Some(v) => std::env::set_var("WEBIZEN_VENDOR_UPDATE_PUBKEY_FILE", v),
+                None => std::env::remove_var("WEBIZEN_VENDOR_UPDATE_PUBKEY_FILE"),
+            }
+            assert!(receipt.ok, "signed Apply failed: {}", receipt.detail);
+            assert_eq!(receipt.staged_path.as_deref(), Some(active_exe.as_path()));
+            assert_eq!(fs::read(&active_exe).unwrap(), next_bytes);
+            assert_eq!(fs::read(&prev_exe).unwrap(), new_bytes);
+            assert!(!staged_new.exists());
+            let _ = fs::remove_dir_all(&key_dir.path);
+        }
+
+        let _ = fs::remove_dir_all(&tmp.path);
     }
 }
