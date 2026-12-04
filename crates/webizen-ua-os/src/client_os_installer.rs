@@ -6,7 +6,8 @@
 
 use crate::client_os_archive::{
     copy_dir_recursive, find_makensis_executable, find_tar_executable, record_artifact, run_tool,
-    sha3_256_file, stage_unix_binaries, stage_windows_binaries, write_reproducible_tar_gz,
+    set_exec_if_unix, sha3_256_file, stage_unix_binaries, stage_windows_binaries,
+    write_reproducible_tar_gz,
 };
 use crate::client_os_icon::{generate_command_orb_ico_bytes, generate_command_orb_png_256};
 use crate::client_os_templates::{
@@ -141,13 +142,20 @@ pub fn package_client_os_guest_installers(
         Vec::new()
     };
     let bundled_linux = if config.compile_archives_and_setup {
-        stage_unix_binaries(host, &linux_stage.join("bin"), "linux", &mut notes)?
+        stage_unix_binaries(
+            host,
+            config.target_bin_dir.as_deref(),
+            &linux_stage.join("bin"),
+            "linux",
+            &mut notes,
+        )?
     } else {
         Vec::new()
     };
     let bundled_macos = if config.compile_archives_and_setup {
         stage_unix_binaries(
             host,
+            config.target_bin_dir.as_deref(),
             &macos_stage.join("Webizen OS-Shell.app/Contents/MacOS"),
             "macos",
             &mut notes,
@@ -156,14 +164,30 @@ pub fn package_client_os_guest_installers(
         Vec::new()
     };
 
-    let readme = render_client_os_readme(version, &bundled_win);
+    let readme_bins: &[String] = if !bundled_win.is_empty() {
+        &bundled_win
+    } else if !bundled_linux.is_empty() {
+        &bundled_linux
+    } else {
+        &bundled_macos
+    };
+    let readme = render_client_os_readme(version, readme_bins);
     validate_human_centric_host_nomenclature(&readme)?;
     let nsi_text = render_windows_nsis_script(version);
     validate_human_centric_host_nomenclature(&nsi_text)?;
     let nsis_script_path = nsi_dir.join("webizen-os-shell.nsi");
     fs::write(&nsis_script_path, &nsi_text).map_err(|e| e.to_string())?;
 
-    let guest_manifest = build_guest_manifest_json(version, gpu, &bundled_win, &win_stage)?;
+    let guest_manifest = build_guest_manifest_json(
+        version,
+        gpu,
+        &bundled_win,
+        &win_stage,
+        &bundled_linux,
+        &linux_stage.join("bin"),
+        &bundled_macos,
+        &macos_stage.join("Webizen OS-Shell.app/Contents/MacOS"),
+    )?;
     let manifest_bytes = serde_json::to_vec_pretty(&guest_manifest).map_err(|e| e.to_string())?;
     let guest_manifest_path = out_dir.join("guest-bundle-manifest.json");
     fs::write(&guest_manifest_path, &manifest_bytes).map_err(|e| e.to_string())?;
@@ -210,41 +234,51 @@ pub fn package_client_os_guest_installers(
         artifacts.push(record_artifact("macos-guest-app-tar-gz", &macos_tgz)?);
         macos_guest_app_tar_gz = Some(macos_tgz);
 
-        let portable_zip = out_dir.join(format!("{win_folder_name}.zip"));
-        if let Some(tar_bin) = find_tar_executable() {
-            let parent = win_stage.parent().ok_or("missing windows staging parent")?;
-            run_tool(
-                &tar_bin,
-                &["-a", "-c", "-f", &portable_zip.to_string_lossy(), "-C", &parent.to_string_lossy(), &win_folder_name],
-                "portable zip packaging",
-            )?;
-            artifacts.push(record_artifact("windows-portable-zip", &portable_zip)?);
-            windows_portable_zip = Some(portable_zip);
-        } else {
-            notes.push("tar executable not found; skipped Windows portable .zip".into());
-        }
+        if !bundled_win.is_empty() {
+            let portable_zip = out_dir.join(format!("{win_folder_name}.zip"));
+            if let Some(tar_bin) = find_tar_executable() {
+                let parent = win_stage.parent().ok_or("missing windows staging parent")?;
+                run_tool(
+                    &tar_bin,
+                    &[
+                        "-a",
+                        "-c",
+                        "-f",
+                        &portable_zip.to_string_lossy(),
+                        "-C",
+                        &parent.to_string_lossy(),
+                        &win_folder_name,
+                    ],
+                    "portable zip packaging",
+                )?;
+                artifacts.push(record_artifact("windows-portable-zip", &portable_zip)?);
+                windows_portable_zip = Some(portable_zip);
+            } else {
+                notes.push("tar executable not found; skipped Windows portable .zip".into());
+            }
 
-        let setup_exe = out_dir.join(format!("Webizen-OS-Shell-Setup-{version}-x86_64.exe"));
-        if let Some(makensis) = find_makensis_executable() {
-            let vi_ver = format!(
-                "{}.0",
-                version.split(['.', '-', '~']).take(3).collect::<Vec<_>>().join(".")
-            );
-            run_tool(
-                &makensis,
-                &[
-                    &format!("/DPRODUCT_VERSION={version}"),
-                    &format!("/DVI_VERSION={vi_ver}"),
-                    &format!("/DSTAGING_DIR={}", win_stage.display()),
-                    &format!("/DOUT_EXE={}", setup_exe.display()),
-                    &nsis_script_path.to_string_lossy(),
-                ],
-                "NSIS Windows Setup compilation",
-            )?;
-            artifacts.push(record_artifact("windows-nsis-setup", &setup_exe)?);
-            windows_setup_exe = Some(setup_exe);
-        } else {
-            notes.push("makensis not found; generated .nsi script without compiling .exe".into());
+            let setup_exe = out_dir.join(format!("Webizen-OS-Shell-Setup-{version}-x86_64.exe"));
+            if let Some(makensis) = find_makensis_executable() {
+                let vi_ver = format!(
+                    "{}.0",
+                    version.split(['.', '-', '~']).take(3).collect::<Vec<_>>().join(".")
+                );
+                run_tool(
+                    &makensis,
+                    &[
+                        &format!("/DPRODUCT_VERSION={version}"),
+                        &format!("/DVI_VERSION={vi_ver}"),
+                        &format!("/DSTAGING_DIR={}", win_stage.display()),
+                        &format!("/DOUT_EXE={}", setup_exe.display()),
+                        &nsis_script_path.to_string_lossy(),
+                    ],
+                    "NSIS Windows Setup compilation",
+                )?;
+                artifacts.push(record_artifact("windows-nsis-setup", &setup_exe)?);
+                windows_setup_exe = Some(setup_exe);
+            } else {
+                notes.push("makensis not found; generated .nsi script without compiling .exe".into());
+            }
         }
     }
 
@@ -301,6 +335,8 @@ fn stage_linux_tree(
     fs::write(linux_stage.join("systemd-user/qualiadb-guest.service"), render_linux_systemd_user_service()).map_err(|e| e.to_string())?;
     fs::write(linux_stage.join("install-guest-linux.sh"), render_linux_install_script(version)).map_err(|e| e.to_string())?;
     fs::write(linux_stage.join("uninstall-guest-linux.sh"), render_linux_uninstall_script()).map_err(|e| e.to_string())?;
+    set_exec_if_unix(&linux_stage.join("install-guest-linux.sh"))?;
+    set_exec_if_unix(&linux_stage.join("uninstall-guest-linux.sh"))?;
     fs::write(linux_stage.join("LICENSE-BOUNDARY.md"), license).map_err(|e| e.to_string())?;
     fs::write(linux_stage.join("README-CLIENT-OS.txt"), readme).map_err(|e| e.to_string())?;
     fs::write(linux_stage.join("guest-bundle-manifest.json"), manifest).map_err(|e| e.to_string())?;
@@ -323,28 +359,50 @@ fn stage_macos_tree(
     fs::write(contents.join("Info.plist"), render_macos_info_plist(version)).map_err(|e| e.to_string())?;
     fs::write(contents.join("PkgInfo"), "APPLWBZN").map_err(|e| e.to_string())?;
     fs::write(contents.join("MacOS/webizen-os-shell-launcher"), render_macos_launcher()).map_err(|e| e.to_string())?;
+    set_exec_if_unix(&contents.join("MacOS/webizen-os-shell-launcher"))?;
     fs::write(contents.join("Resources/webizen-os-shell.png"), png256_bytes).map_err(|e| e.to_string())?;
     fs::write(contents.join("Resources/LICENSE-BOUNDARY.md"), license).map_err(|e| e.to_string())?;
     fs::write(macos_stage.join("org.webizen.qualiadb-guest.plist"), render_macos_launchd_plist()).map_err(|e| e.to_string())?;
     fs::write(macos_stage.join("install-macos-guest.command"), render_macos_install_command(version)).map_err(|e| e.to_string())?;
     fs::write(macos_stage.join("uninstall-macos-guest.command"), render_macos_uninstall_command()).map_err(|e| e.to_string())?;
+    set_exec_if_unix(&macos_stage.join("install-macos-guest.command"))?;
+    set_exec_if_unix(&macos_stage.join("uninstall-macos-guest.command"))?;
     fs::write(macos_stage.join("LICENSE-BOUNDARY.md"), license).map_err(|e| e.to_string())?;
     fs::write(macos_stage.join("README-CLIENT-OS.txt"), readme).map_err(|e| e.to_string())?;
     fs::write(macos_stage.join("guest-bundle-manifest.json"), manifest).map_err(|e| e.to_string())?;
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_guest_manifest_json(
     version: &str,
     gpu: &NativeEtalonStatus,
     bundled_win: &[String],
     win_stage: &Path,
+    bundled_linux: &[String],
+    linux_bin_stage: &Path,
+    bundled_macos: &[String],
+    macos_bin_stage: &Path,
 ) -> Result<serde_json::Value, String> {
-    let mut file_digests = serde_json::Map::new();
+    let mut win_digests = serde_json::Map::new();
     for name in bundled_win {
         let p = win_stage.join(name);
         if p.is_file() {
-            file_digests.insert(name.clone(), serde_json::Value::String(sha3_256_file(&p)?));
+            win_digests.insert(name.clone(), serde_json::Value::String(sha3_256_file(&p)?));
+        }
+    }
+    let mut linux_digests = serde_json::Map::new();
+    for name in bundled_linux {
+        let p = linux_bin_stage.join(name);
+        if p.is_file() {
+            linux_digests.insert(name.clone(), serde_json::Value::String(sha3_256_file(&p)?));
+        }
+    }
+    let mut macos_digests = serde_json::Map::new();
+    for name in bundled_macos {
+        let p = macos_bin_stage.join(name);
+        if p.is_file() {
+            macos_digests.insert(name.clone(), serde_json::Value::String(sha3_256_file(&p)?));
         }
     }
     let vault_claim = if gpu.may_advertise_hardware_attested_vault {
@@ -367,7 +425,9 @@ fn build_guest_manifest_json(
             { "name": "synth-mcp", "license": "CC BY-NC-ND 4.0", "role": "Local Synth MCP stdio server" },
             { "name": "www-engine-worker", "license": "MPL-2.0", "role": "Optional Ring C old-web engine sibling worker (copied RGBA frames over IPC)" }
         ],
-        "bundled_windows_sha3_256": file_digests,
+        "bundled_windows_sha3_256": win_digests,
+        "bundled_linux_sha3_256": linux_digests,
+        "bundled_macos_sha3_256": macos_digests,
         "updater_vendor_trust_key_file_env": "WEBIZEN_VENDOR_UPDATE_PUBKEY_FILE",
         "vault_isolation": vault_claim,
     }))

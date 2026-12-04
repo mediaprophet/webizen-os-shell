@@ -108,13 +108,7 @@ jobs:
       - name: Build webizen-os-shell and webizen-hostd
         working-directory: webizenai/webizen-os-shell
         run: |
-          cargo build --manifest-path Cargo.toml \
-            --profile webizen-desktop \
-            --bin webizen-os-shell \
-            --bin webizen-hostd \
-            --features webizen-native-desktop \
-            --target ${{ matrix.rust_target }} \
-            --target-dir target-client-os
+          cargo build --manifest-path Cargo.toml --profile webizen-desktop --bin webizen-os-shell --bin webizen-hostd --features webizen-native-desktop --target ${{ matrix.rust_target }} --target-dir target-client-os
 
       - name: Build qualia-cli sidecar
         working-directory: qualiaDB

@@ -20,6 +20,21 @@ pub(crate) fn github_root() -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
+pub(crate) fn set_exec_if_unix(path: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = fs::metadata(path).map_err(|e| e.to_string())?.permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(path, perms).map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+    Ok(())
+}
+
 pub(crate) fn stage_windows_binaries(
     host: &LoopbackHost,
     target_bin_dir: Option<&Path>,
@@ -27,10 +42,20 @@ pub(crate) fn stage_windows_binaries(
     notes: &mut Vec<String>,
 ) -> Result<Vec<String>, String> {
     let mut bundled = Vec::new();
-    let shell_src = resolve_shell_bin(host, target_bin_dir, "webizen-os-shell.exe")
-        .ok_or("Cannot locate webizen-os-shell.exe for packaging")?;
-    let hostd_src = resolve_shell_bin(host, target_bin_dir, "webizen-hostd.exe")
-        .ok_or("Cannot locate webizen-hostd.exe for packaging")?;
+    let shell_opt = resolve_shell_bin(host, target_bin_dir, "webizen-os-shell.exe");
+    let hostd_opt = resolve_shell_bin(host, target_bin_dir, "webizen-hostd.exe");
+    let (shell_src, hostd_src) = match (shell_opt, hostd_opt) {
+        (Some(s), Some(h)) => (s, h),
+        _ if !cfg!(target_os = "windows") => {
+            notes.push(
+                "No Windows PE binaries supplied on non-Windows host; staged Unix Client-OS guest bundle"
+                    .into(),
+            );
+            return Ok(bundled);
+        }
+        (None, _) => return Err("Cannot locate webizen-os-shell.exe for packaging".into()),
+        (_, None) => return Err("Cannot locate webizen-hostd.exe for packaging".into()),
+    };
     for (name, src) in [("webizen-os-shell.exe", shell_src), ("webizen-hostd.exe", hostd_src)] {
         fs::copy(&src, win_stage.join(name)).map_err(|e| format!("copy {name}: {e}"))?;
         bundled.push(name.to_string());
@@ -58,6 +83,7 @@ pub(crate) fn stage_windows_binaries(
 
 pub(crate) fn stage_unix_binaries(
     host: &LoopbackHost,
+    target_bin_dir: Option<&Path>,
     bin_dir: &Path,
     platform: &str,
     notes: &mut Vec<String>,
@@ -69,9 +95,11 @@ pub(crate) fn stage_unix_binaries(
     } else {
         ("WEBIZEN_MACOS_BIN_DIR", "WEBIZEN_MACOS_SYNTH_BIN")
     };
-    let custom_dir = std::env::var_os(dir_env).map(PathBuf::from);
     let same_host = (platform == "linux" && cfg!(target_os = "linux"))
         || (platform == "macos" && cfg!(target_os = "macos"));
+    let custom_dir = std::env::var_os(dir_env)
+        .map(PathBuf::from)
+        .or_else(|| same_host.then(|| target_bin_dir.map(Path::to_path_buf)).flatten());
 
     for name in ["webizen-os-shell", "webizen-hostd", "qualia-cli", "synth", "synth-mcp"] {
         let mut src = custom_dir.as_ref().map(|d| d.join(name)).filter(|p| p.is_file());
@@ -88,14 +116,16 @@ pub(crate) fn stage_unix_binaries(
         }
         if src.is_none() && same_host {
             src = match name {
-                "webizen-os-shell" | "webizen-hostd" => resolve_shell_bin(host, None, name),
+                "webizen-os-shell" | "webizen-hostd" => resolve_shell_bin(host, target_bin_dir, name),
                 "qualia-cli" => resolve_qualia_sidecar(host, name),
                 "synth" | "synth-mcp" => resolve_synth_sidecar(host, "WEBIZEN_SYNTH_BIN", name),
                 _ => None,
             };
         }
         if let Some(p) = src {
-            fs::copy(&p, bin_dir.join(name)).map_err(|e| format!("copy {platform}/{name}: {e}"))?;
+            let dst = bin_dir.join(name);
+            fs::copy(&p, &dst).map_err(|e| format!("copy {platform}/{name}: {e}"))?;
+            set_exec_if_unix(&dst)?;
             bundled.push(name.to_string());
         }
     }
