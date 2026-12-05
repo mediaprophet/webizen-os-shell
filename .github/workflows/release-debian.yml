@@ -178,7 +178,8 @@ jobs:
       - name: Package .deb
         run: |
           BIN="webizenai/webizen-os-shell/target-debian-profiles/${{ matrix.rust_target }}/${{ matrix.cargo_profile }}/${{ matrix.bin }}"
-          RAW_REF="${GITHUB_REF_NAME#v}"
+          RAW_REF="${{ github.ref_name }}"
+          RAW_REF="${RAW_REF#v}"
           if [[ "$RAW_REF" =~ ^[0-9] ]]; then
             VERSION="$RAW_REF"
           else
@@ -196,7 +197,8 @@ jobs:
       - name: Stage Second-OS .wsl rootfs (subsystem profile)
         if: matrix.cargo_profile == 'webizen-subsystem'
         run: |
-          RAW_REF="${GITHUB_REF_NAME#v}"
+          RAW_REF="${{ github.ref_name }}"
+          RAW_REF="${RAW_REF#v}"
           if [[ "$RAW_REF" =~ ^[0-9] ]]; then
             VERSION="$RAW_REF"
           else
@@ -220,7 +222,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           mkdir -p dist-release
-          RAW_REF="${GITHUB_REF_NAME#v}"
+          RAW_REF="${{ github.ref_name }}"
+          RAW_REF="${RAW_REF#v}"
           if [[ "$RAW_REF" =~ ^[0-9] ]]; then
             VERSION="$RAW_REF"
           else

@@ -94,31 +94,63 @@ jobs:
           repository: mediaprophet/anvil
           path: anvil
 
-      - name: Checkout synth
-        uses: actions/checkout@v4
-        with:
-          repository: mediaprophet/synth
-          ref: 0.0.41.3
-          path: synth
-
       - name: Setup Rust toolchain
         run: |
           rustup target add ${{ matrix.rust_target }}
+
+      - name: Cache Cargo registry and OS-Shell target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            webizenai/webizen-os-shell/target-client-os
+          key: ${{ runner.os }}-client-os-${{ hashFiles('webizenai/webizen-os-shell/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-client-os-
 
       - name: Build webizen-os-shell and webizen-hostd
         working-directory: webizenai/webizen-os-shell
         run: |
           cargo build --manifest-path Cargo.toml --profile webizen-desktop --bin webizen-os-shell --bin webizen-hostd --features webizen-native-desktop --target ${{ matrix.rust_target }} --target-dir target-client-os
 
-      - name: Build qualia-cli sidecar
-        working-directory: qualiaDB
+      - name: Fetch verified qualia-cli (v0.0.41.10) and synth (v0.0.41.22) release sidecars
+        shell: bash
         run: |
-          cargo build --release -p qualia-cli --target ${{ matrix.rust_target }} --target-dir target-sidecar
-
-      - name: Build synth sidecar
-        working-directory: synth
-        run: |
-          cargo build --release --no-default-features --features preview --bin synth --target ${{ matrix.rust_target }} --target-dir target-sidecar
+          mkdir -p sidecar-bins
+          case "${{ matrix.os }}" in
+            windows)
+              QUALIA_ASSET="qualia-cli-windows-x86_64.exe"
+              SYNTH_ASSET="synth-windows-x86_64.exe"
+              QUALIA_DEST="sidecar-bins/qualia-cli.exe"
+              SYNTH_DEST="sidecar-bins/synth.exe"
+              ;;
+            macos)
+              QUALIA_ASSET="qualia-cli-macos-aarch64"
+              SYNTH_ASSET="synth-macos-aarch64"
+              QUALIA_DEST="sidecar-bins/qualia-cli"
+              SYNTH_DEST="sidecar-bins/synth"
+              ;;
+            linux)
+              QUALIA_ASSET="qualia-cli-linux-amd64-webizen-host"
+              SYNTH_ASSET="synth-linux-x86_64"
+              QUALIA_DEST="sidecar-bins/qualia-cli"
+              SYNTH_DEST="sidecar-bins/synth"
+              ;;
+          esac
+          curl -fsSL -o "$QUALIA_DEST" "https://github.com/mediaprophet/qualiaDB/releases/download/v0.0.41.10/${QUALIA_ASSET}"
+          curl -fsSL -o "$SYNTH_DEST" "https://github.com/mediaprophet/synth/releases/download/v0.0.41.22/${SYNTH_ASSET}"
+          curl -fsSL -o "${SYNTH_DEST}.sha256" "https://github.com/mediaprophet/synth/releases/download/v0.0.41.22/${SYNTH_ASSET}.sha256"
+          EXPECTED_SHA=$(awk '{print $1}' "${SYNTH_DEST}.sha256" | tr -d '\r\n')
+          if command -v sha256sum >/dev/null 2>&1; then
+            ACTUAL_SHA=$(sha256sum "$SYNTH_DEST" | awk '{print $1}')
+          else
+            ACTUAL_SHA=$(shasum -a 256 "$SYNTH_DEST" | awk '{print $1}')
+          fi
+          if [ "$EXPECTED_SHA" != "$ACTUAL_SHA" ]; then
+            echo "SHA-256 mismatch for ${SYNTH_ASSET}: expected ${EXPECTED_SHA}, got ${ACTUAL_SHA}" >&2
+            exit 1
+          fi
+          chmod +x "$QUALIA_DEST" "$SYNTH_DEST" || true
 
       - name: Package Windows Client-OS NSIS Setup and Portable Zip
         if: matrix.os == 'windows'
@@ -126,22 +158,33 @@ jobs:
         run: |
           $binDir = "${{ github.workspace }}\webizenai\webizen-os-shell\target-client-os\${{ matrix.rust_target }}\webizen-desktop"
           $outDir = "${{ github.workspace }}\dist-client-os"
-          $synthExe = "${{ github.workspace }}\synth\target-sidecar\${{ matrix.rust_target }}\release\synth.exe"
+          $synthExe = "${{ github.workspace }}\sidecar-bins\synth.exe"
+          $qualiaExe = "${{ github.workspace }}\sidecar-bins\qualia-cli.exe"
+          Copy-Item -Force $qualiaExe "$binDir\qualia-cli.exe"
           Copy-Item -Force $synthExe "$binDir\synth.exe"
           Copy-Item -Force $synthExe "$binDir\synth-mcp.exe"
-          $env:WEBIZEN_QUALIA_CLI = "${{ github.workspace }}\qualiaDB\target-sidecar\${{ matrix.rust_target }}\release\qualia-cli.exe"
+          $env:WEBIZEN_QUALIA_CLI = "$binDir\qualia-cli.exe"
           $env:WEBIZEN_SYNTH_BIN = "$binDir\synth.exe"
           $env:WEBIZEN_SYNTH_MCP_BIN = "$binDir\synth-mcp.exe"
-          & "$binDir\webizen-os-shell.exe" package-client-installers --out-dir "$outDir" --bin-dir "$binDir"
+          $proc = Start-Process -FilePath "$binDir\webizen-os-shell.exe" -ArgumentList @("package-client-installers", "--out-dir", $outDir, "--bin-dir", $binDir) -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
+            throw "package-client-installers failed with exit code $($proc.ExitCode)"
+          }
+          if (-not (Test-Path "$outDir\client-os-packaging-receipt.json")) {
+            throw "Missing client-os-packaging-receipt.json in $outDir"
+          }
+          if (-not (Test-Path "$outDir\Webizen-OS-Shell-Setup-*-x86_64.exe")) {
+            throw "Missing Windows NSIS Setup .exe in $outDir"
+          }
 
       - name: Package Linux Client-OS Guest (.tar.gz and .run/.sh)
         if: matrix.os == 'linux'
         run: |
           BIN_DIR="$GITHUB_WORKSPACE/webizenai/webizen-os-shell/target-client-os/${{ matrix.rust_target }}/webizen-desktop"
           OUT_DIR="$GITHUB_WORKSPACE/dist-client-os"
-          SYNTH_BIN="$GITHUB_WORKSPACE/synth/target-sidecar/${{ matrix.rust_target }}/release/synth"
+          SYNTH_BIN="$GITHUB_WORKSPACE/sidecar-bins/synth"
           export WEBIZEN_LINUX_BIN_DIR="$BIN_DIR"
-          export WEBIZEN_QUALIA_CLI="$GITHUB_WORKSPACE/qualiaDB/target-sidecar/${{ matrix.rust_target }}/release/qualia-cli"
+          export WEBIZEN_QUALIA_CLI="$GITHUB_WORKSPACE/sidecar-bins/qualia-cli"
           cp "$WEBIZEN_QUALIA_CLI" "$BIN_DIR/qualia-cli"
           cp "$SYNTH_BIN" "$BIN_DIR/synth"
           cp "$SYNTH_BIN" "$BIN_DIR/synth-mcp"
@@ -159,9 +202,9 @@ jobs:
         run: |
           BIN_DIR="$GITHUB_WORKSPACE/webizenai/webizen-os-shell/target-client-os/${{ matrix.rust_target }}/webizen-desktop"
           OUT_DIR="$GITHUB_WORKSPACE/dist-client-os"
-          SYNTH_BIN="$GITHUB_WORKSPACE/synth/target-sidecar/${{ matrix.rust_target }}/release/synth"
+          SYNTH_BIN="$GITHUB_WORKSPACE/sidecar-bins/synth"
           export WEBIZEN_MACOS_BIN_DIR="$BIN_DIR"
-          export WEBIZEN_QUALIA_CLI="$GITHUB_WORKSPACE/qualiaDB/target-sidecar/${{ matrix.rust_target }}/release/qualia-cli"
+          export WEBIZEN_QUALIA_CLI="$GITHUB_WORKSPACE/sidecar-bins/qualia-cli"
           cp "$WEBIZEN_QUALIA_CLI" "$BIN_DIR/qualia-cli"
           cp "$SYNTH_BIN" "$BIN_DIR/synth"
           cp "$SYNTH_BIN" "$BIN_DIR/synth-mcp"
@@ -191,12 +234,21 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist-client-os/release
-          cp dist-client-os/Webizen-OS-Shell-* dist-client-os/release/
+          case "${{ matrix.os }}" in
+            windows)
+              cp dist-client-os/Webizen-OS-Shell-Setup-*-x86_64.exe dist-client-os/release/
+              cp dist-client-os/Webizen-OS-Shell-*-windows-x86_64-portable.zip dist-client-os/release/
+              cp dist-client-os/LICENSE-BOUNDARY.md dist-client-os/release/LICENSE-BOUNDARY.md
+              ;;
+            linux)
+              cp dist-client-os/Webizen-OS-Shell-*-linux-x86_64-* dist-client-os/release/
+              ;;
+            macos)
+              cp dist-client-os/Webizen-OS-Shell-*-macos-* dist-client-os/release/
+              ;;
+          esac
           cp dist-client-os/client-os-packaging-receipt.json "dist-client-os/release/client-os-packaging-receipt-${{ matrix.label }}.json"
           cp dist-client-os/guest-bundle-manifest.json "dist-client-os/release/guest-bundle-manifest-${{ matrix.label }}.json"
-          if [ "${{ matrix.label }}" = "windows-x86_64" ]; then
-            cp dist-client-os/LICENSE-BOUNDARY.md dist-client-os/release/LICENSE-BOUNDARY.md
-          fi
 
       - name: Publish Client-OS Guest Installers to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
