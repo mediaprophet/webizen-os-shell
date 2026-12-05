@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   client-os-guest:
@@ -185,3 +185,36 @@ jobs:
             dist-client-os/guest-bundle-manifest.json
             dist-client-os/LICENSE-BOUNDARY.md
           if-no-files-found: error
+
+      - name: Stage non-colliding Client-OS Guest release assets (${{ matrix.label }})
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          mkdir -p dist-client-os/release
+          cp dist-client-os/Webizen-OS-Shell-* dist-client-os/release/
+          cp dist-client-os/client-os-packaging-receipt.json "dist-client-os/release/client-os-packaging-receipt-${{ matrix.label }}.json"
+          cp dist-client-os/guest-bundle-manifest.json "dist-client-os/release/guest-bundle-manifest-${{ matrix.label }}.json"
+          if [ "${{ matrix.label }}" = "windows-x86_64" ]; then
+            cp dist-client-os/LICENSE-BOUNDARY.md dist-client-os/release/LICENSE-BOUNDARY.md
+          fi
+
+      - name: Publish Client-OS Guest Installers to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Webizen OS-Shell (${{ github.ref_name }})
+          body: |
+            Webizen OS-Shell (${{ github.ref_name }}) — Native Etalon GPU + QualiaDB (`:4242`) + Webizen AI Synth (`432` morphisms).
+
+            ### SKU A — Client-OS Guest Installers (bundling `webizen-os-shell`, `webizen-hostd`, `qualia-cli`, `synth`, and `synth-mcp`)
+            - **Windows (`x86_64`):** `Webizen-OS-Shell-Setup-*-x86_64.exe` (per-user NSIS installer) and `Webizen-OS-Shell-*-windows-x86_64-portable.zip`
+            - **macOS (`arm64`):** `Webizen-OS-Shell-*-macos-arm64.dmg` and `Webizen-OS-Shell-*-macos-guest.app.tar.gz`
+            - **Linux (`x86_64`):** `Webizen-OS-Shell-*-linux-x86_64-guest-installer.run` / `.sh` and `Webizen-OS-Shell-*-linux-x86_64-guest.tar.gz`
+
+            ### SKU B — Debian 12+ (`bookworm` / `trixie`, `glibc >= 2.36`) Native Packages & WSL2 Second-OS Sanctuary
+            - Profile-scoped `.deb` packages (`desktop`, `subsystem`, `mobile`, `iot-display`, `host`) and `.wsl` / `.tar.zst` rootfs archives for `amd64` and `arm64`.
+          files: dist-client-os/release/*
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

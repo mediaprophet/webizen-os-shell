@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   debian-bookworm:
@@ -215,3 +215,37 @@ jobs:
             webizenai/webizen-os-shell/target-debian-profiles/${{ matrix.rust_target }}/${{ matrix.cargo_profile }}/${{ matrix.bin }}
             dist/*
           if-no-files-found: error
+
+      - name: Stage non-colliding Debian profile release assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mkdir -p dist-release
+          RAW_REF="${GITHUB_REF_NAME#v}"
+          if [[ "$RAW_REF" =~ ^[0-9] ]]; then
+            VERSION="$RAW_REF"
+          else
+            VERSION="0.0.41~git.$(git -C webizenai/webizen-os-shell rev-parse --short=8 HEAD)"
+          fi
+          PROF_SHORT="${{ matrix.cargo_profile }}"
+          PROF_SHORT="${PROF_SHORT#webizen-}"
+          cp "dist/${{ matrix.bin }}_${VERSION}_${{ matrix.arch }}.deb" \
+             "dist-release/${{ matrix.bin }}-${PROF_SHORT}_${VERSION}_${{ matrix.arch }}.deb"
+          if [ "${{ matrix.cargo_profile }}" = "webizen-desktop" ] || [ "${{ matrix.cargo_profile }}" = "webizen-host" ]; then
+            cp "dist/${{ matrix.bin }}_${VERSION}_${{ matrix.arch }}.deb" \
+               "dist-release/${{ matrix.bin }}_${VERSION}_${{ matrix.arch }}.deb"
+          fi
+          for f in dist/webizen-debian-bookworm_*; do
+            if [ -f "$f" ]; then
+              cp "$f" dist-release/
+            fi
+          done
+
+      - name: Publish Debian Native Packages & WSL2 Rootfs to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: dist-release/*
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
