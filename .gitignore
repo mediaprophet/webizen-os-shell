@@ -6,7 +6,6 @@ target/
 /target-c0/
 /target-gpu/
 assets/ui-font.ttf
-Cargo.lock
 dist/
 *.qpkg
 .DS_Store

@@ -17,7 +17,6 @@ jobs:
     env:
       CARGO_BUILD_JOBS: "4"
       CARGO_INCREMENTAL: "0"
-      SQLX_OFFLINE: "true"
     strategy:
       fail-fast: false
       matrix:
