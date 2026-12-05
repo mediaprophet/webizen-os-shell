@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Timothy Charles Holborn.
 // SPDX-License-Identifier: CC-BY-NC-ND-4.0
 
+pub mod app_windows;
 pub mod auxiliary_windows;
 pub mod dev_inspector;
 pub mod halo_bar;

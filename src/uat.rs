@@ -953,6 +953,20 @@ fn handle_http_client(
     let method = parts.first().copied().unwrap_or("GET");
     let path = parts.get(1).copied().unwrap_or("/");
 
+    // Enforce the user's External & AI Tool Access (MCP) kill switch unless running
+    // an explicit automated UAT sweep (`WEBIZEN_UAT_AUTO=1`).
+    let auto_mode = std::env::var("WEBIZEN_UAT_AUTO").ok().as_deref() == Some("1");
+    if !auto_mode && !crate::components::app_windows::external_mcp_access_allowed() {
+        let blocked = r#"{"ok":false,"message":"External apps & AI access (MCP) is turned off in Webizen."}"#;
+        let _ = write!(
+            stream,
+            "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            blocked.len(),
+            blocked
+        );
+        return Ok(());
+    }
+
     let mut content_length = 0usize;
     loop {
         let mut line = String::new();

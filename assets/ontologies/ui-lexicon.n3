@@ -1,0 +1,129 @@
+# Copyright (c) 2026 Timothy Charles Holborn.
+# SPDX-License-Identifier: CC-BY-NC-ND-4.0
+#
+# Webizen UI Language Ontology (N3 / Turtle, UTF-8)
+# Every user-facing label and description resolves from a stable concept IRI
+# via skos:prefLabel and skos:definition with BCP-47 language tags.
+
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix wui:  <urn:webizen:ui:> .
+
+<urn:webizen:ui:app/launcher> a skos:Concept ;
+    skos:prefLabel "Webizen"@en, "Webizen"@es, "Webizen"@fr, "Webizen"@ja ;
+    skos:definition "Open Webizen apps and manage privacy switches."@en .
+
+<urn:webizen:ui:app/setup> a skos:Concept ;
+    skos:prefLabel "Webizen Setup"@en, "Configuración de Webizen"@es, "Configuration de Webizen"@fr, "Webizen 初期設定"@ja ;
+    skos:definition "Choose your language, reading comfort, backup passcode, and privacy settings."@en .
+
+<urn:webizen:ui:app/library> a skos:Concept ;
+    skos:prefLabel "Hypermedia Library"@en, "Biblioteca Hipermedia"@es, "Bibliothèque Hypermédia"@fr, "ハイパーメディア・ライブラリ"@ja ;
+    skos:definition "Your saved documents, media, 3D objects, and linked topics on this computer."@en .
+
+<urn:webizen:ui:app/browser> a skos:Concept ;
+    skos:prefLabel "Webizen Browser"@en, "Navegador Webizen"@es, "Navigateur Webizen"@fr, "Webizen ブラウザ"@ja ;
+    skos:definition "Browse websites and spatial pages in a clean standalone window."@en .
+
+<urn:webizen:ui:app/poet> a skos:Concept ;
+    skos:prefLabel "Poet"@en, "Poet"@es, "Poet"@fr, "Poet"@ja ;
+    skos:definition "Write documents, build tables, and author media and 3D works."@en .
+
+<urn:webizen:ui:app/sanctuary> a skos:Concept ;
+    skos:prefLabel "Sanctuary"@en, "Santuario"@es, "Sanctuaire"@fr, "サンクチュアリ"@ja ;
+    skos:definition "Private records, unlock passcode, and trusted recovery contacts."@en .
+
+<urn:webizen:ui:app/talk> a skos:Concept ;
+    skos:prefLabel "Talk"@en, "Conversar"@es, "Discuter"@fr, "トーク"@ja ;
+    skos:definition "Private messages and calls with people you know."@en .
+
+<urn:webizen:ui:app/mail> a skos:Concept ;
+    skos:prefLabel "Mail"@en, "Correo"@es, "Courrier"@fr, "メール"@ja ;
+    skos:definition "Private letters and correspondence."@en .
+
+<urn:webizen:ui:app/wellfair> a skos:Concept ;
+    skos:prefLabel "WellFair"@en, "WellFair"@es, "WellFair"@fr, "WellFair"@ja ;
+    skos:definition "Personal health notes, care circle, and check-ins."@en .
+
+<urn:webizen:ui:app/settings> a skos:Concept ;
+    skos:prefLabel "Settings"@en, "Ajustes"@es, "Paramètres"@fr, "設定"@ja ;
+    skos:definition "Language, display comfort, shortcuts, and connections."@en .
+
+<urn:webizen:ui:tray/running> a skos:Concept ;
+    skos:prefLabel "Running quietly in background"@en, "En segundo plano"@es, "Actif en arrière-plan"@fr, "バックグラウンド実行中"@ja .
+
+<urn:webizen:ui:tray/showLauncher> a skos:Concept ;
+    skos:prefLabel "Open Webizen Launcher"@en, "Abrir Webizen"@es, "Ouvrir Webizen"@fr, "Webizen を開く"@ja .
+
+<urn:webizen:ui:tray/installShortcuts> a skos:Concept ;
+    skos:prefLabel "Add Desktop & Start Menu Icons"@en, "Crear accesos directos"@es, "Ajouter les raccourcis"@fr, "ショートカットを作成"@ja .
+
+<urn:webizen:ui:tray/quit> a skos:Concept ;
+    skos:prefLabel "Quit Webizen"@en, "Salir de Webizen"@es, "Quitter Webizen"@fr, "Webizen を終了"@ja .
+
+<urn:webizen:ui:privacy/externalAccess> a skos:Concept ;
+    skos:prefLabel "External apps & AI access (MCP)"@en, "Acceso externo y de IA (MCP)"@es, "Accès externe et IA (MCP)"@fr, "外部アプリ・AIアクセス (MCP)"@ja ;
+    skos:definition "When off, no external apps or AI assistants can read or control Webizen."@en .
+
+<urn:webizen:ui:privacy/blocked> a skos:Concept ;
+    skos:prefLabel "Off (Blocked)"@en, "Desactivado (Bloqueado)"@es, "Désactivé (Bloqué)"@fr, "オフ（ブロック中）"@ja .
+
+<urn:webizen:ui:privacy/allowed> a skos:Concept ;
+    skos:prefLabel "On — Click to Block"@en, "Activo — Pulsar para bloquear"@es, "Activé — Cliquer pour bloquer"@fr, "オン（クリックで停止）"@ja .
+
+<urn:webizen:ui:setup/step/comfort> a skos:Concept ;
+    skos:prefLabel "Language & Comfort"@en, "Idioma y Lectura"@es, "Langue et Confort"@fr, "言語と表示"@ja .
+
+<urn:webizen:ui:setup/step/environment> a skos:Concept ;
+    skos:prefLabel "Your Computer"@en, "Tu Equipo"@es, "Votre Ordinateur"@fr, "保存先と起動"@ja .
+
+<urn:webizen:ui:setup/step/backup> a skos:Concept ;
+    skos:prefLabel "Passcode & Backup"@en, "Clave y Respaldo"@es, "Code et Sauvegarde"@fr, "パスコードと復元"@ja .
+
+<urn:webizen:ui:setup/step/privacy> a skos:Concept ;
+    skos:prefLabel "Connections & Privacy"@en, "Conexiones y Privacidad"@es, "Connexions et Vie Privée"@fr, "接続とプライバシー"@ja .
+
+<urn:webizen:ui:action/back> a skos:Concept ;
+    skos:prefLabel "Back"@en, "Atrás"@es, "Retour"@fr, "戻る"@ja .
+
+<urn:webizen:ui:action/continue> a skos:Concept ;
+    skos:prefLabel "Continue"@en, "Continuar"@es, "Continuer"@fr, "次へ"@ja .
+
+<urn:webizen:ui:action/finish> a skos:Concept ;
+    skos:prefLabel "Finish Setup"@en, "Terminar"@es, "Terminer"@fr, "設定を完了"@ja .
+
+<urn:webizen:ui:action/openOwnWindow> a skos:Concept ;
+    skos:prefLabel "Open in Own Window"@en, "Abrir en su propia ventana"@es, "Ouvrir dans sa fenêtre"@fr, "別ウィンドウで開く"@ja .
+
+<urn:webizen:ui:library/collections> a skos:Concept ;
+    skos:prefLabel "Your Library"@en, "Tu Biblioteca"@es, "Votre Bibliothèque"@fr, "ライブラリ"@ja .
+
+<urn:webizen:ui:library/all> a skos:Concept ;
+    skos:prefLabel "Everything"@en, "Todo"@es, "Tout"@fr, "すべて"@ja .
+
+<urn:webizen:ui:library/docs> a skos:Concept ;
+    skos:prefLabel "Documents"@en, "Documentos"@es, "Documents"@fr, "文書"@ja .
+
+<urn:webizen:ui:library/models> a skos:Concept ;
+    skos:prefLabel "3D Objects"@en, "Objetos 3D"@es, "Objets 3D"@fr, "3Dオブジェクト"@ja .
+
+<urn:webizen:ui:library/private> a skos:Concept ;
+    skos:prefLabel "Private"@en, "Privado"@es, "Privé"@fr, "非公開"@ja .
+
+<urn:webizen:ui:library/addItem> a skos:Concept ;
+    skos:prefLabel "+ Add Item"@en, "+ Añadir"@es, "+ Ajouter"@fr, "+ 追加"@ja .
+
+<urn:webizen:ui:library/foundInItem> a skos:Concept ;
+    skos:prefLabel "Found in this item"@en, "Encontrado en este archivo"@es, "Trouvé dans cet élément"@fr, "抽出された項目"@ja .
+
+<urn:webizen:ui:browser/newTab> a skos:Concept ;
+    skos:prefLabel "+ New Tab"@en, "+ Nueva Pestaña"@es, "+ Nouvel Onglet"@fr, "+ 新しいタブ"@ja .
+
+<urn:webizen:ui:browser/saveToLibrary> a skos:Concept ;
+    skos:prefLabel "Save to Library"@en, "Guardar en Biblioteca"@es, "Enregistrer"@fr, "ライブラリに保存"@ja .
+
+<urn:webizen:ui:sanctuary/passcodeStatus> a skos:Concept ;
+    skos:prefLabel "Unlock Passcode"@en, "Clave de Acceso"@es, "Code de Déverrouillage"@fr, "ロック解除パスコード"@ja .
+
+<urn:webizen:ui:sanctuary/recoveryBackup> a skos:Concept ;
+    skos:prefLabel "Recovery Words"@en, "Palabras de Recuperación"@es, "Mots de Récupération"@fr, "復元ワード"@ja .

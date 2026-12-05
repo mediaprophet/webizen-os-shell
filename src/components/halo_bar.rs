@@ -19,7 +19,7 @@ const HUMAN: &[(&str, VolumeStage, HoloGlyphKind)] = &[
 
 const VOLUMES: &[(&str, VolumeStage, HoloGlyphKind)] = &[
     ("Browser", VolumeStage::Browser, HoloGlyphKind::BrowserGlobe10d),
-    ("Keep", VolumeStage::Keep, HoloGlyphKind::KeepVaultShield),
+    ("Sanctuary", VolumeStage::Keep, HoloGlyphKind::KeepVaultShield),
     ("Library", VolumeStage::Library, HoloGlyphKind::LibraryTesseract),
     (
         "Instruments",

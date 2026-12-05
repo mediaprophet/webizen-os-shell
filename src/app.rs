@@ -4,10 +4,13 @@
 mod qualia_admission;
 
 use self::qualia_admission::QualiaAdmissionPanel;
+use crate::components::app_windows::{resolve_shell_css, GuestAppWindowManager};
 use crate::components::auxiliary_windows::{
     apply_shell_command, jump_to_stage, AuxShellCommand, AuxWindowBridge, CareResponseAuthority,
 };
 use crate::components::{toggle_dev_inspector, DevInspectorDrawer, HaloBar, OrbitWheel, StageHost};
+use crate::guest_ipc::{self, GuestIpcCommand};
+use crate::tray::TrayHostAction;
 use crate::state::{refresh_refract_host_records, session, ShellState, WebizenRefractModel};
 use aether::{
     aether_core::{provide_context, try_consume_context},
@@ -38,7 +41,6 @@ use webizen_ua_os::{
 };
 
 static C1_SMOKE_REDRAWS: AtomicUsize = AtomicUsize::new(0);
-const SHELL_CSS: &str = include_str!("../assets/shell.css");
 const CARE_GRANT_DOMAIN: &[u8] = b"webizen-care-response-authority-v1\0";
 const CARE_GRANT_MAX_BYTES: usize = 16 * 1024;
 const CARE_GRANT_MAX_LIFETIME: u64 = 8 * 60 * 60;
@@ -239,23 +241,41 @@ fn arm_omni_shortcut(mut state: Signal<ShellState>) {
 fn arm_window_commands(
     mut state: Signal<ShellState>,
     bridge: AuxWindowBridge,
+    app_windows: GuestAppWindowManager,
     care_authority: Option<CareResponseAuthority>,
 ) {
     let window = aether_native::use_window();
     let app = aether_native::use_native_app();
+    let smoke = std::env::var("WEBIZEN_C1_SMOKE").ok().as_deref() == Some("1");
+    let uat_auto = std::env::var("WEBIZEN_UAT_AUTO").ok().as_deref() == Some("1");
     use_hook({
         let window = window.clone();
         let bridge = bridge.clone();
         move || {
             bridge.bind_main(window.clone());
             crate::tray::bind_window(&window);
+            let wake_win = window.clone();
+            guest_ipc::bind_wake_callback(move || {
+                wake_win.request_redraw();
+            });
+            let startup = guest_ipc::startup_options();
+            if let Some(initial_app) = startup.initial_app {
+                guest_ipc::enqueue_command(GuestIpcCommand::OpenApp(initial_app));
+            }
+            if startup.background_only && !smoke && !uat_auto {
+                window.set_visible(false);
+            }
         }
     });
 
     aether_native::use_window_event(move |event, event_loop| {
         if matches!(event, WindowEvent::CloseRequested) {
-            // Retained overlays should not keep the shell alive after its main window closes.
-            event_loop.exit();
+            if smoke || uat_auto {
+                event_loop.exit();
+            } else {
+                // Guest mode: keep Webizen running quietly in the background tray.
+                window.set_visible(false);
+            }
             return;
         }
 
@@ -264,6 +284,52 @@ fn arm_window_commands(
         }
         for kind in crate::tray::take_overlays() {
             bridge.open(&app, kind);
+        }
+        for action in crate::tray::take_host_actions() {
+            match action {
+                TrayHostAction::ShowLauncher => {
+                    window.set_visible(true);
+                    window.focus_window();
+                }
+                TrayHostAction::OpenApp(kind) => {
+                    let lang = crate::components::app_windows::current_saved_locale();
+                    app_windows.open_or_focus(&app, kind, &lang);
+                }
+                TrayHostAction::ToggleExternalMcp => {
+                    let _ = crate::components::app_windows::toggle_external_mcp_access();
+                    crate::tray::refresh_mcp_menu_label();
+                }
+                TrayHostAction::InstallShortcuts => {
+                    if let (Some(sess), Ok(exe)) = (session(), std::env::current_exe()) {
+                        let _ = webizen_ua_os::install_guest_app_shortcuts(
+                            &sess.host.storage,
+                            &exe,
+                            "en",
+                            true,
+                        );
+                    }
+                }
+                TrayHostAction::Quit => {
+                    event_loop.exit();
+                    return;
+                }
+            }
+        }
+        for cmd in guest_ipc::drain_commands() {
+            match cmd {
+                GuestIpcCommand::OpenApp(kind) => {
+                    let lang = crate::components::app_windows::current_saved_locale();
+                    app_windows.open_or_focus(&app, kind, &lang);
+                }
+                GuestIpcCommand::ShowLauncher => {
+                    window.set_visible(true);
+                    window.focus_window();
+                }
+                GuestIpcCommand::Quit => {
+                    event_loop.exit();
+                    return;
+                }
+            }
         }
         for command in bridge.drain_commands() {
             match command {
@@ -463,6 +529,7 @@ pub fn App() -> Element {
             .unwrap_or_else(WebizenRefractModel::placeholder)
     });
     let bridge = use_context_provider(AuxWindowBridge::new);
+    let app_windows = use_context_provider(GuestAppWindowManager::new);
     let care_authority = use_hook(|| {
         if let Some(authority) = try_consume_context::<CareResponseAuthority>() {
             return Some(authority);
@@ -489,7 +556,8 @@ pub fn App() -> Element {
             }
         }
     });
-    arm_window_commands(state, bridge, care_authority);
+    arm_window_commands(state, bridge, app_windows, care_authority);
+    let shell_css = resolve_shell_css();
     let s = state.read();
     let ui_scale_percent = s.ui_scale_percent.clamp(85, 175);
     let _ = aether_native::set_document_zoom(f32::from(ui_scale_percent) / 100.0);
@@ -508,7 +576,7 @@ pub fn App() -> Element {
     drop(s);
 
     rsx! {
-        style { "{SHELL_CSS}" }
+        style { "{shell_css}" }
         div { class: "field", aria_hidden: "true" }
         div {
             class: "{root_class}",

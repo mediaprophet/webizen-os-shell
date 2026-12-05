@@ -5,18 +5,21 @@
 
 mod app;
 mod components;
+mod guest_ipc;
 mod state;
 mod tray;
 pub mod uat;
 
 use aether::prelude::*;
 use app::App;
+use guest_ipc::{GuestIpcCommand, GuestStartupOptions};
 use state::init_session;
 use std::path::PathBuf;
 use webizen_ua_os::{
     default_client_os_dist_dir, generate_dual_sku_delivery_artifacts,
-    generate_tri_target_debian_suite, package_client_os_guest_installers, run_updater,
-    upgrade_browser_product_independent, ClientOsPackagingConfig, DeviceSession, UpdateAction,
+    generate_tri_target_debian_suite, install_guest_app_shortcuts,
+    package_client_os_guest_installers, run_updater, upgrade_browser_product_independent,
+    ClientOsPackagingConfig, DeviceSession, GuestAppKind, UpdateAction,
 };
 
 fn root() -> Element {
@@ -188,6 +191,41 @@ fn main() {
                     std::process::exit(1);
                 }
             }
+        } else if first == "install-shortcuts" {
+            let include_desktop = !args.iter().any(|a| a == "--no-desktop");
+            let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("webizen-os-shell"));
+            match install_guest_app_shortcuts(&session.host.storage, &exe, "en", include_desktop) {
+                Ok(receipt) => {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&receipt).unwrap_or_default()
+                    );
+                    std::process::exit(0);
+                }
+                Err(e) => {
+                    eprintln!("install-shortcuts failed: {e}");
+                    std::process::exit(1);
+                }
+            }
+        } else if first == "--app" {
+            let slug = args.get(1).map(|s| s.as_str()).unwrap_or("setup");
+            if let Some(app_kind) = GuestAppKind::parse_slug(slug) {
+                if guest_ipc::try_forward_to_running_host(
+                    &session.host.storage,
+                    &GuestIpcCommand::OpenApp(app_kind),
+                ) {
+                    std::process::exit(0);
+                }
+                guest_ipc::set_startup_options(GuestStartupOptions {
+                    initial_app: Some(app_kind),
+                    background_only: true,
+                });
+            }
+        } else if first == "--background" {
+            guest_ipc::set_startup_options(GuestStartupOptions {
+                initial_app: None,
+                background_only: true,
+            });
         } else if first == "uat" {
             std::env::set_var("WEBIZEN_UAT_AUTO", "1");
             for arg in args.iter().skip(1) {
@@ -212,9 +250,12 @@ fn main() {
             }
         }
     }
+    let storage_dir = session.host.storage.clone();
+    let _ = components::app_windows::init_guest_preferences_from_storage(&storage_dir);
     init_session(session);
 
     if !smoke && !uat_auto {
+        guest_ipc::start_host_ipc_server(&storage_dir);
         if let Err(e) = tray::install() {
             eprintln!("C0 tray: {e}");
         }

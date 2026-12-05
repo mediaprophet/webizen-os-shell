@@ -12,9 +12,31 @@ const PNG_MAGIC: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
 /// Generate deterministic multi-size (`16x16`, `32x32`, `48x48`, `256x256` PNG-in-ICO) bytes
 /// for the Webizen teal/obsidian 8-Sector Command-Orb application icon.
 pub fn generate_command_orb_ico_bytes() -> Result<Vec<u8>, String> {
+    generate_tinted_app_ico_bytes((47, 214, 186))
+}
+
+/// Generate a distinct luminous multi-size `.ico` icon tinted with an app's accent color.
+pub fn generate_tinted_app_ico_bytes(accent_rgb: (u8, u8, u8)) -> Result<Vec<u8>, String> {
     let mut png_entries = Vec::with_capacity(ICON_SIZES.len());
     for size in ICON_SIZES {
-        let rgba = render_command_orb_rgba(size);
+        let mut rgba = render_command_orb_rgba(size);
+        let (ar, ag, ab) = (
+            accent_rgb.0 as f32 / 255.0,
+            accent_rgb.1 as f32 / 255.0,
+            accent_rgb.2 as f32 / 255.0,
+        );
+        for px in rgba.chunks_exact_mut(4) {
+            if px[3] > 0 {
+                // Preserve dark obsidian base; retint luminous teal ring & core toward app accent.
+                let lum = (px[0] as f32 * 0.25 + px[1] as f32 * 0.55 + px[2] as f32 * 0.20) / 255.0;
+                if lum > 0.22 {
+                    let boost = (lum * 1.15).clamp(0.0, 1.0);
+                    px[0] = (ar * boost * 255.0).round().clamp(0.0, 255.0) as u8;
+                    px[1] = (ag * boost * 255.0).round().clamp(0.0, 255.0) as u8;
+                    px[2] = (ab * boost * 255.0).round().clamp(0.0, 255.0) as u8;
+                }
+            }
+        }
         let png = encode_rgba_png(size, size, &rgba)?;
         png_entries.push((size, png));
     }

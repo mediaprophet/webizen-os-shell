@@ -25,7 +25,7 @@ const APPS: &[(&str, VolumeStage, &str, &str)] = &[
     ),
     ("Browser", VolumeStage::Browser, "🌐", "Websites & 3D spatial pages"),
     (
-        "Keep · Sanctuary",
+        "Sanctuary",
         VolumeStage::Keep,
         "🛡",
         "Private vault, passwords & family recovery",

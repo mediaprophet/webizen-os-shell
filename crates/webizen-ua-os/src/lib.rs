@@ -33,6 +33,8 @@ mod daemon;
 pub mod directory_commons_host;
 pub mod emf_ui_field;
 pub mod forge_theme_shaders;
+pub mod guest_preferences;
+pub mod guest_shortcuts;
 pub mod llm_theme_codesigner;
 pub mod deb_builder;
 pub mod desktop_appliance;
@@ -62,6 +64,7 @@ pub mod theme_acoustics;
 pub mod theme_cartridge;
 pub mod theme_discovery_questionnaire;
 mod session;
+pub mod ui_lexicon;
 mod updater;
 pub mod wellfair_specialist_portal;
 pub mod workspace_persistence;
@@ -81,6 +84,15 @@ pub use client_os_installer::{
     default_client_os_dist_dir, emit_client_os_recipes, generate_application_ico,
     package_client_os_guest_installers, ClientOsArtifactEntry, ClientOsPackagingConfig,
     ClientOsPackagingReceipt,
+};
+pub use ui_lexicon::{normalise_locale, GuestAppKind, UiConceptEntry, UiLexicon, EMBEDDED_UI_LEXICON_N3};
+pub use guest_preferences::{
+    generate_recovery_phrase_words, guest_preferences_path, load_guest_preferences,
+    save_guest_preferences, GuestPreferences,
+};
+pub use guest_shortcuts::{
+    ensure_per_app_icons, install_guest_app_shortcuts, InstalledAppShortcut,
+    ShortcutInstallReceipt,
 };
 pub use daemon::{
     ensure_daemon, http_invoke, ping_daemon, probe_only, DaemonError, DaemonHandle, DaemonStatus,

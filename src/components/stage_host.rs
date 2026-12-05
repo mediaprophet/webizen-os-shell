@@ -46,46 +46,97 @@ pub fn StageHost(mut state: Signal<ShellState>) -> Element {
         StageChromeMode::FullStage => "stage full",
         StageChromeMode::FloatLayer => "stage float-mode",
     };
-    let plane_title = active_plane.title();
-    let plane_friendly_summary = volume_plane_sentence(current);
+    let _plane_title = active_plane.title();
+    let _plane_friendly_summary = volume_plane_sentence(current);
     let inspector_open = state.read().dev_inspector_open;
 
     rsx! {
         div {
             class: "stage-wrap",
 
-            // Top Continuity Ribbon (who · claim · handle · tool)
+            // Clean Top Bar (Setup, External & AI Access kill switch, Open in Own Window, Comfort)
             nav {
                 class: "ribbon-bar",
-                aria_label: "Who you are working as",
+                aria_label: "Webizen quick controls",
                 div {
                     class: "ribbon-pills",
-                    span { class: "ribbon-tag", "Working as" }
-                    for plane in IdentifierFabricPlane::ALL {
-                        {
-                            let is_active = active_plane == plane;
-                            let btn_class = if is_active { "ribbon-btn active" } else { "ribbon-btn" };
-                            let short = plane.short_ribbon_label();
-                            let code = plane.code();
-                            rsx! {
-                                button {
-                                    key: "{code}",
-                                    r#type: "button",
-                                    class: "{btn_class}",
-                                    aria_current: if is_active { "true" } else { "false" },
-                                    onclick: move |_| {
-                                        state.write().active_plane = plane;
-                                    },
-                                    "{short}"
-                                }
-                            }
+                    button {
+                        r#type: "button",
+                        class: "ribbon-btn",
+                        "data-concept": "urn:webizen:ui:app/setup",
+                        onclick: move |_| {
+                            crate::guest_ipc::enqueue_command(
+                                crate::guest_ipc::GuestIpcCommand::OpenApp(
+                                    webizen_ua_os::GuestAppKind::Setup,
+                                ),
+                            );
+                        },
+                        "Webizen Setup"
+                    }
+                    button {
+                        r#type: "button",
+                        class: "ribbon-btn",
+                        "data-concept": "urn:webizen:ui:app/library",
+                        onclick: move |_| {
+                            crate::guest_ipc::enqueue_command(
+                                crate::guest_ipc::GuestIpcCommand::OpenApp(
+                                    webizen_ua_os::GuestAppKind::Library,
+                                ),
+                            );
+                        },
+                        "Hypermedia Library"
+                    }
+                    button {
+                        r#type: "button",
+                        class: "ribbon-btn",
+                        "data-concept": "urn:webizen:ui:app/browser",
+                        onclick: move |_| {
+                            crate::guest_ipc::enqueue_command(
+                                crate::guest_ipc::GuestIpcCommand::OpenApp(
+                                    webizen_ua_os::GuestAppKind::Browser,
+                                ),
+                            );
+                        },
+                        "Webizen Browser"
+                    }
+                    button {
+                        r#type: "button",
+                        class: "ribbon-btn",
+                        "data-concept": "urn:webizen:ui:app/poet",
+                        onclick: move |_| {
+                            crate::guest_ipc::enqueue_command(
+                                crate::guest_ipc::GuestIpcCommand::OpenApp(
+                                    webizen_ua_os::GuestAppKind::Poet,
+                                ),
+                            );
+                        },
+                        "Poet"
+                    }
+                    button {
+                        r#type: "button",
+                        class: if crate::components::app_windows::external_mcp_access_allowed() {
+                            "ribbon-btn active"
+                        } else {
+                            "ribbon-btn"
+                        },
+                        "data-concept": "urn:webizen:ui:privacy/externalAccess",
+                        onclick: move |_| {
+                            let _ = crate::components::app_windows::toggle_external_mcp_access();
+                            crate::tray::refresh_mcp_menu_label();
+                            // Touch a lightweight field to refresh the bar label immediately.
+                            let scale = state.read().ui_scale_percent;
+                            state.write().ui_scale_percent = scale;
+                        },
+                        if crate::components::app_windows::external_mcp_access_allowed() {
+                            "External & AI Access: On"
+                        } else {
+                            "External & AI Access: Off (Blocked)"
                         }
                     }
                 }
                 div {
                     class: "ribbon-note",
-                    strong { "{plane_title}: " }
-                    span { "{plane_friendly_summary}" }
+                    span { "Each app opens in its own native window." }
                 }
                 div {
                     class: "a11y-quick-bar",
@@ -615,7 +666,7 @@ fn EmptyManifold(mut state: Signal<ShellState>) -> Element {
                     state,
                 }
                 ManifoldCard {
-                    name: "Keep",
+                    name: "Sanctuary",
                     plane: "private",
                     heading: "Private files and recovery",
                     body: "Unlock status, protected files, and a guided family recovery wizard.",

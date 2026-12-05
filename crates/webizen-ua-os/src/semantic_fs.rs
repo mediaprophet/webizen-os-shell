@@ -873,8 +873,37 @@ impl SemanticFileSystem {
         manual_place: Option<&str>,
         sensitivity: &str,
     ) -> SemanticAssetEntry {
-        let (auto_topics, auto_depicts, cml_signals) =
+        let (mut auto_topics, mut auto_depicts, mut cml_signals) =
             extract_semantic_features(uri, media_type, body_or_caption);
+
+        // Run QualiaDB's real document NLP pipeline (`qualia_core_db::nlp::analyze_document`)
+        // to tokenize, detect sentences, match gazetteer lexicon surfaces, and emit span plans.
+        let nlp_source = if title.trim().is_empty() {
+            body_or_caption.to_string()
+        } else {
+            format!("{}. {}", title.trim(), body_or_caption)
+        };
+        let nlp_analysis = qualia_core_db::nlp::analyze_document(&nlp_source);
+        for hit in &nlp_analysis.hits {
+            if !auto_depicts
+                .iter()
+                .any(|d| d.eq_ignore_ascii_case(hit.surface))
+            {
+                auto_depicts.push(hit.surface.to_string());
+            }
+            let sig = format!("nlp:gazetteer:{} ({})", hit.surface, hit.iri);
+            if !cml_signals.iter().any(|s| s == &sig) {
+                cml_signals.push(sig);
+            }
+        }
+        for plan in &nlp_analysis.plans {
+            if plan.kind == "date" || plan.kind == "number" {
+                let tag = format!("{}:{}", plan.kind, plan.surface);
+                if !auto_topics.iter().any(|t| t == &tag) && auto_topics.len() < 12 {
+                    auto_topics.push(tag);
+                }
+            }
+        }
 
         let mut depicts = auto_depicts;
         for d in manual_depicts {
@@ -932,11 +961,14 @@ impl SemanticFileSystem {
                 },
             ],
             analytics: vec![AssetAnalyticsAttachment {
-                id: format!("urn:qualia:analysis:{}", q_hash_60(uri) & 0xFFFF_FFFF),
-                method: "qualia-core-db::nlp::gazetteer+cml_context".into(),
+                id: format!("urn:qualia:analysis:{:016x}", nlp_analysis.source_hash),
+                method: "qualia-core-db::nlp::analyze_document".into(),
                 summary: format!(
-                    "Extracted {} CML signals; 48-byte NQuin48 edge parity verified",
-                    cml_signals.len()
+                    "Indexed {} words across {} sentences ({} matches, {} extracted spans)",
+                    nlp_analysis.token_count,
+                    nlp_analysis.sentence_count,
+                    nlp_analysis.hits.len(),
+                    nlp_analysis.plans.len()
                 ),
             }],
             place: manual_place
@@ -952,8 +984,8 @@ impl SemanticFileSystem {
             section: String::new(),
             commons_visibility: CommonsShareScope::None,
             cml_signals,
-            cml_concept_count: 4,
-            cof_segment_count: 2,
+            cml_concept_count: nlp_analysis.plans.len() as u32,
+            cof_segment_count: nlp_analysis.sentence_count.max(1) as u32,
             sealed_nquin_count: 0,
             graph_parity_digest: 0,
         };
@@ -1466,6 +1498,34 @@ mod tests {
             .depicts
             .contains(&"mstr:L0-L6-strata".to_string()));
 
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn ingest_runs_real_qualiadb_nlp_pipeline() {
+        let tmp = std::env::temp_dir().join(format!(
+            "webizen-sfs-nlp-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&tmp);
+        let mut sfs = SemanticFileSystem::load_or_seed(&tmp, &[]);
+        let entry = sfs.ingest_semantic_asset(
+            "urn:webizen:library:catchment-note-01",
+            "Catchment Rainfall Observation",
+            "text/plain",
+            "North Spring is the reference site. Timothy Charles Holborn recorded 12.5 mm of rain on 2026-08-15.",
+            &[],
+            Some("catchment"),
+            Some("North Spring"),
+            "public",
+        );
+        assert!(entry.cof_segment_count >= 2);
+        assert!(entry.cml_concept_count >= 4);
+        assert!(entry
+            .analytics
+            .iter()
+            .any(|a| a.method == "qualia-core-db::nlp::analyze_document"));
+        assert!(entry.topics.iter().any(|t| t.contains("2026-08-15")));
         let _ = fs::remove_dir_all(&tmp);
     }
 }
