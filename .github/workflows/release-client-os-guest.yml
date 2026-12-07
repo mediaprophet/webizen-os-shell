@@ -78,7 +78,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: mediaprophet/qualiaDB
-          ref: 0.0.41.3
+          ref: 0.0.41.4
           path: qualiaDB
 
       - name: Checkout hypermedia-production
@@ -113,7 +113,7 @@ jobs:
         run: |
           cargo build --manifest-path Cargo.toml --profile webizen-desktop --bin webizen-os-shell --bin webizen-hostd --features webizen-native-desktop --target ${{ matrix.rust_target }} --target-dir target-client-os
 
-      - name: Fetch verified qualia-cli (v0.0.41.10) and synth (v0.0.41.22) release sidecars
+      - name: Fetch verified qualia-cli (v0.0.41.12) and synth (v0.0.41.24) release sidecars
         shell: bash
         run: |
           mkdir -p sidecar-bins
@@ -137,9 +137,9 @@ jobs:
               SYNTH_DEST="sidecar-bins/synth"
               ;;
           esac
-          curl -fsSL -o "$QUALIA_DEST" "https://github.com/mediaprophet/qualiaDB/releases/download/v0.0.41.10/${QUALIA_ASSET}"
-          curl -fsSL -o "$SYNTH_DEST" "https://github.com/mediaprophet/synth/releases/download/v0.0.41.22/${SYNTH_ASSET}"
-          curl -fsSL -o "${SYNTH_DEST}.sha256" "https://github.com/mediaprophet/synth/releases/download/v0.0.41.22/${SYNTH_ASSET}.sha256"
+          curl -fsSL -o "$QUALIA_DEST" "https://github.com/mediaprophet/qualiaDB/releases/download/v0.0.41.12/${QUALIA_ASSET}"
+          curl -fsSL -o "$SYNTH_DEST" "https://github.com/mediaprophet/synth/releases/download/v0.0.41.24/${SYNTH_ASSET}"
+          curl -fsSL -o "${SYNTH_DEST}.sha256" "https://github.com/mediaprophet/synth/releases/download/v0.0.41.24/${SYNTH_ASSET}.sha256"
           EXPECTED_SHA=$(awk '{print $1}' "${SYNTH_DEST}.sha256" | tr -d '\r\n')
           if command -v sha256sum >/dev/null 2>&1; then
             ACTUAL_SHA=$(sha256sum "$SYNTH_DEST" | awk '{print $1}')
@@ -257,7 +257,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: Webizen OS-Shell (${{ github.ref_name }})
           body: |
-            Webizen OS-Shell (${{ github.ref_name }}) — Native Etalon GPU + QualiaDB (`:4242`) + Webizen AI Synth (`432` morphisms).
+            Webizen OS-Shell (${{ github.ref_name }}) — Native Etalon GPU (`v0.0.41.6`) + QualiaDB (`v0.0.41.12`, PQC M1–M5 & Visual/Biometric Anchors `v0.5.1`) + Webizen AI Synth (`v0.0.41.24`, `1,186` morphisms).
 
             ### SKU A — Client-OS Guest Installers (bundling `webizen-os-shell`, `webizen-hostd`, `qualia-cli`, `synth`, and `synth-mcp`)
             - **Windows (`x86_64`):** `Webizen-OS-Shell-Setup-*-x86_64.exe` (per-user NSIS installer) and `Webizen-OS-Shell-*-windows-x86_64-portable.zip`

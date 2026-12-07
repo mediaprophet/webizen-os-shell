@@ -384,11 +384,11 @@ mod tests {
     }
 
     #[test]
-    fn synth_discovery_reports_432_morphisms_and_cc_by_nc_nd_notice() {
+    fn synth_discovery_reports_1186_morphisms_and_cc_by_nc_nd_notice() {
         let status = discover_synth_service_status(Some(59_877));
-        assert_eq!(status.in_process_morphisms, 432);
-        assert_eq!(status.categories, 58);
-        assert_eq!(status.ontology_nquins, 1_296);
+        assert_eq!(status.in_process_morphisms, 1_186);
+        assert_eq!(status.categories, 84);
+        assert_eq!(status.ontology_nquins, 3_558);
         assert!(status.license_notice.contains("CC-BY-NC-ND-4.0"));
     }
 

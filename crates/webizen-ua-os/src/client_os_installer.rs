@@ -421,7 +421,7 @@ fn build_guest_manifest_json(
             { "name": "webizen-os-shell", "license": "CC BY-NC-ND 4.0", "role": "Aether-native Etalon GPU spatial shell + integrated Poet & Hypermedia workbench" },
             { "name": "webizen-hostd", "license": "CC BY-NC-ND 4.0", "role": "User-space / host steward daemon" },
             { "name": "qualia-cli", "license": "CC BY-NC-ND 4.0", "role": "QualiaDB loopback sidecar daemon (127.0.0.1:4242) owning .q42 volumes and 42 MiB SlgArena Sentinel" },
-            { "name": "synth", "license": "CC BY-NC-ND 4.0", "role": "Webizen AI Synth 432-morphism .hmc / .10d v2 HOLO / Q42EMF64 production engine" },
+            { "name": "synth", "license": "CC BY-NC-ND 4.0", "role": "Webizen AI Synth 1,186-morphism .hmc / .10d v2 HOLO / Q42EMF64 production engine" },
             { "name": "synth-mcp", "license": "CC BY-NC-ND 4.0", "role": "Local Synth MCP stdio server" },
             { "name": "www-engine-worker", "license": "MPL-2.0", "role": "Optional Ring C old-web engine sibling worker (copied RGBA frames over IPC)" }
         ],

@@ -37,17 +37,17 @@ use vibescript_abi::{NQuin48, TargetProfileMask};
 pub const HYPERMEDIA_BASELINE_MORPHISM_COUNT: usize = 150;
 
 /// Expansion `hypermedia.*` morphisms added across specialised domains (`WP-01..WP-40` + Wave 3B).
-pub const HYPERMEDIA_EXPANSION_MORPHISM_COUNT: usize = 282;
+pub const HYPERMEDIA_EXPANSION_MORPHISM_COUNT: usize = 1_036;
 
 /// Total number of mathematical/physical morphism categories in the Synth ontology.
-pub const HYPERMEDIA_CATEGORY_COUNT: usize = 58;
+pub const HYPERMEDIA_CATEGORY_COUNT: usize = 84;
 
-/// Total parity-checked `NQuin48` contract facts backing the 432-morphism catalog.
-pub const HYPERMEDIA_ONTOLOGY_NQUINS: usize = 1_296;
+/// Total parity-checked `NQuin48` contract facts backing the 1,186-morphism catalog.
+pub const HYPERMEDIA_ONTOLOGY_NQUINS: usize = 3_558;
 
 /// Total count of `hypermedia.*` production morphisms across the 12 domain pillars
-/// (`150` baseline + `282` expansion across `58` categories and `1,296` `NQuin48` facts).
-pub const HYPERMEDIA_MORPHISM_COUNT: usize = 432;
+/// (`150` baseline + `1,036` expansion across `84` categories and `3,558` `NQuin48` facts).
+pub const HYPERMEDIA_MORPHISM_COUNT: usize = 1_186;
 
 /// One reactive VibeScript cell in the native Poet workbench.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -561,80 +561,80 @@ pub fn list_native_vibe_providers() -> Vec<NativeProviderSummary> {
     out
 }
 
-/// Catalog of the 432 `hypermedia.*` production morphisms (`150` baseline + `282` expansion
-/// across `58` categories and `1,296` `NQuin48` contract facts) grouped into 12 domain pillars
+/// Catalog of the 1,186 `hypermedia.*` production morphisms (`150` baseline + `1,036` expansion
+/// across `84` categories and `3,558` `NQuin48` contract facts) grouped into 12 domain pillars
 /// integrated into the Poet & Hypermedia Workbench.
 pub fn hypermedia_pillar_catalog() -> &'static [HypermediaPillarSummary] {
     &[
         HypermediaPillarSummary {
             domain: "hypermedia.layout",
-            morphism_count: 26,
+            morphism_count: 72,
             containers: ".hmc / .svg / .png",
             description: "Theme scopes, UI sheets, diegetic 3D surfaces, affordance equivalence audits, paged typesetting, presentation decks, and nodegraph layout.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.locus",
-            morphism_count: 66,
-            containers: ".10d (HOLO 0x0306 v2) / AREF / IOVR / INST / .glb",
-            description: "Holographic 10D v2 phase-space SDFs, scale-space harmonic LODs (k=0..K), two-tier assemblies, half-space convex shells, TSDF/surfel fusion, assembly clearance, cavity enclosure, DDG/Poisson, and BIM/CSG.",
+            morphism_count: 196,
+            containers: ".10d (HOLO 0x0306 v2) / S1–S6 / AREF / IOVR / INST / .glb",
+            description: "Holographic 10D v2 phase-space SDFs, scale-space harmonic LODs (k=0..K), S1–S6 physical anchor carriers, two-tier assemblies, half-space convex shells, TSDF/surfel fusion, assembly clearance, cavity enclosure, DDG/Poisson, and BIM/CSG.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.kinetics",
-            morphism_count: 46,
+            morphism_count: 134,
             containers: ".10d (SKL2 / SSM1 / EONT)",
             description: "XPBD rigid/soft-body physics, Cosserat rods, DCA multibody, VBD soft tissue, NLA timelines, funnel+ORCA navigation, timed semantic cues, and IK motors.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.surface",
-            morphism_count: 32,
+            morphism_count: 86,
             containers: ".m64 (Codec 3 BLAKE3) / MAT4",
             description: "64-byte physical matter/tissue strata, SGGX microflakes, EMF material bindings, compressed standpoint atlases, passivity & homogenization, and layered PBR materials.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.radiance",
-            morphism_count: 50,
+            morphism_count: 142,
             containers: ".10d / .png / .exr",
             description: "Spectral colour & metamer kernels, camera raw grading, raymarched HOLO previews, multimodal standpoint sheets, multi-backend shader verification, super-resolution, SDFGI, and radiance tracing.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.acoustics",
-            morphism_count: 26,
+            morphism_count: 74,
             containers: ".qac (QUALIA-FIELD-INDEX-v1)",
             description: "10D Holosonic soundfields, Higher-Order Ambisonics, binaural HRTF, bioacoustics, YIN/MIDI 2.0, and FDTD/Virieux/Helmholtz solvers.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.electromagnetics",
-            morphism_count: 26,
-            containers: ".emf (Q42EMF64 v2)",
-            description: "8x8x8 Hilbert electromagnetic & bio-field bricks, PROSPECT leaf spectral synthesis, Jakob-Hanika basis, Mueller surface sheaves, observer standpoints, 3D Maxwell Yee FDTD, SAR/ISAR tomography, Poynting flux, and Stokes polarization.",
+            morphism_count: 82,
+            containers: ".emf (Q42EMF64 v4) / CA-Polar(256,112)",
+            description: "8x8x8 Hilbert electromagnetic & bio-field bricks, EmfCellRecord64 anchor shaders, PROSPECT leaf spectral synthesis, Jakob-Hanika basis, Mueller surface sheaves, observer standpoints, 3D Maxwell Yee FDTD, SAR/ISAR tomography, Poynting flux, and Stokes polarization.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.geodesy",
-            morphism_count: 33,
+            morphism_count: 94,
             containers: ".m64 (GRM3) / .q42",
             description: "GeoSPARQL, rivers & hydrological Shallow-Water Equations, terrain erosion solvers, canopy shadow pyramids, biosphere LiDAR/ecophysiology coupling, situated place-time datacubes, and Hilbert geospatial strata.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.discourse",
-            morphism_count: 49,
-            containers: ".hcf / .q42 / QECP .pdf / .svg",
-            description: "Context Markup Language (CML), academic TeX, HLR blueprint projections, symbolic CAS, econometrics, semantic instruments, evidence fragments, C2PA QECP PDFs, and review galleries.",
+            morphism_count: 128,
+            containers: ".hcf / .q42 / QECP PQC .pdf / .svg",
+            description: "Context Markup Language (CML), academic TeX, HLR blueprint projections, symbolic CAS, econometrics, semantic instruments, PQC M1–M5 & SHACL Natural-Order Jurisprudence, C2PA QECP PDFs, and review galleries.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.chronicle",
-            morphism_count: 30,
-            containers: ".hmc (QBDL) / .q42j",
-            description: "Tabular grid/ODS engines, office codecs, multi-tier HMC sealing, zero-heap sentinel audits, HbbTV/broadcast timelines, landed-cost/portfolio analysis, Q42 journals, and fiduciary contribution ledgers.",
+            morphism_count: 76,
+            containers: ".hmc (QBDL) / .qar / .q42j",
+            description: "Tabular grid/ODS engines, office codecs, multi-tier HMC sealing, .qar bitemporal archives, zero-heap sentinel audits, HbbTV/broadcast timelines, landed-cost/portfolio analysis, Q42 journals, and fiduciary contribution ledgers.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.vector",
-            morphism_count: 24,
+            morphism_count: 52,
             containers: ".svg / .10d",
             description: "Signed Bezier metrics, Boolean DCEL path operations, complex-script HarfRust glyph shaping, explicit trusses, and locus brush strokes.",
         },
         HypermediaPillarSummary {
             domain: "hypermedia.raster",
-            morphism_count: 24,
+            morphism_count: 50,
             containers: ".png / .m64",
             description: "16-bit RGBA blend operators, SLIC superpixels, PSD layer preservation, selection morphology, layer masks, and spatial filters.",
         },
@@ -923,17 +923,17 @@ mod tests {
     }
 
     #[test]
-    fn hypermedia_pillars_sum_to_432_morphisms() {
+    fn hypermedia_pillars_sum_to_1186_morphisms() {
         let total: usize = hypermedia_pillar_catalog()
             .iter()
             .map(|p| p.morphism_count)
             .sum();
         assert_eq!(HYPERMEDIA_BASELINE_MORPHISM_COUNT, 150);
-        assert_eq!(HYPERMEDIA_EXPANSION_MORPHISM_COUNT, 282);
-        assert_eq!(HYPERMEDIA_CATEGORY_COUNT, 58);
-        assert_eq!(HYPERMEDIA_ONTOLOGY_NQUINS, 1_296);
-        assert_eq!(HYPERMEDIA_MORPHISM_COUNT, 432);
-        assert_eq!(total, 432);
+        assert_eq!(HYPERMEDIA_EXPANSION_MORPHISM_COUNT, 1_036);
+        assert_eq!(HYPERMEDIA_CATEGORY_COUNT, 84);
+        assert_eq!(HYPERMEDIA_ONTOLOGY_NQUINS, 3_558);
+        assert_eq!(HYPERMEDIA_MORPHISM_COUNT, 1_186);
+        assert_eq!(total, 1_186);
         assert_eq!(total, HYPERMEDIA_MORPHISM_COUNT);
     }
 

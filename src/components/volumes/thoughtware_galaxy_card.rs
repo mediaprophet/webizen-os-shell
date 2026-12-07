@@ -91,7 +91,7 @@ pub fn DirectoryGatedSynth400AndGalaxyBanner(mut state: Signal<ShellState>) -> E
     rsx! {
         section {
             class: "plane-card",
-            aria_label: "432-Morphism Synth, Directory Gate and Thoughtware Galaxy",
+            aria_label: "1,186-Morphism Synth, Directory Gate and Thoughtware Galaxy",
             header {
                 h4 { "Synth {synth.in_process_morphisms}-Morphism Workbench · Turn 1D Directory Gate · Thoughtware Galaxy" }
                 p { class: "muted", "{synth.mode_summary} · {synth.license_notice}" }

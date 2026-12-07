@@ -130,7 +130,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: mediaprophet/qualiaDB
-          ref: 0.0.41.3
+          ref: 0.0.41.4
           path: qualiaDB
 
       - name: Checkout hypermedia-production

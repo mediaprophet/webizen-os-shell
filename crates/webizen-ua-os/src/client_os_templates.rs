@@ -22,7 +22,7 @@ pub fn render_client_os_readme(version: &str, bundled_binaries: &[String]) -> St
          Runtime Architecture:\n\
          - UI Shell       : webizen-os-shell (Aether Native + Etalon Vulkan/DX12/Metal)\n\
          - Sidecar Daemon : qualia-cli loopback 127.0.0.1:4242 (42 MiB SlgArena Sentinel)\n\
-         - Production     : synth / synth-mcp (432-morphism .hmc / .10d v2 HOLO / .q42)\n\
+         - Production     : synth / synth-mcp (1,186-morphism .hmc / .10d v2 HOLO / .q42)\n\
          - Host Control   : webizen-hostd\n\
          - Optional Ring C: www-engine-worker (MPL-2.0 sibling process over IPC)\n\n\
          User Sanctuary Storage Locations (preserved on uninstall):\n\
