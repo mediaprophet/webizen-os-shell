@@ -5,6 +5,7 @@ use super::auxiliary_windows::AuxWindowBridge;
 use super::dev_inspector::{toggle_dev_inspector, volume_plane_sentence};
 use super::holo_glyph::{eval_vibe_icon_omega, HoloGlyphIcon, HoloGlyphKind};
 use super::themes::{CyberGridStage, HoloslateArcStage, SpatialCommonsStage};
+use super::vibe_etalon_surface::VibeEtalonHomeSurface;
 use super::volumes::{
     admin::AdminVolume,
     browser::BrowserVolume,
@@ -20,7 +21,7 @@ use super::volumes::{
 };
 use crate::state::{session, SettingsSection, ShellState, StageChromeMode, VolumeStage};
 use aether::prelude::*;
-use webizen_ua_os::{IdentifierFabricPlane, OsJobStatus};
+use webizen_ua_os::OsJobStatus;
 
 #[component]
 pub fn StageHost(mut state: Signal<ShellState>) -> Element {
@@ -54,9 +55,10 @@ pub fn StageHost(mut state: Signal<ShellState>) -> Element {
         div {
             class: "stage-wrap",
 
-            // Clean Top Bar (Setup, External & AI Access kill switch, Open in Own Window, Comfort)
-            nav {
-                class: "ribbon-bar",
+            // Clean Top Bar (only shown inside active volumes; Home Sanctuary is full-bleed Vibe→Etalon)
+            if !empty {
+                nav {
+                    class: "ribbon-bar",
                 aria_label: "Webizen quick controls",
                 div {
                     class: "ribbon-pills",
@@ -245,12 +247,13 @@ pub fn StageHost(mut state: Signal<ShellState>) -> Element {
                         "Access ⚙"
                     }
                 }
-                button {
-                    r#type: "button",
-                    class: "ribbon-btn",
-                    aria_keyshortcuts: "Control+K",
-                    onclick: move |_| state.write().launcher_open = true,
-                    "Commands"
+                    button {
+                        r#type: "button",
+                        class: "ribbon-btn",
+                        aria_keyshortcuts: "Control+K",
+                        onclick: move |_| state.write().launcher_open = true,
+                        "Commands"
+                    }
                 }
             }
 
@@ -316,7 +319,7 @@ pub fn StageHost(mut state: Signal<ShellState>) -> Element {
                             "theme-holoslate" => rsx! { HoloslateArcStage { state } },
                             "theme-cyber-grid" => rsx! { CyberGridStage { state } },
                             "theme-spatial-commons" => rsx! { SpatialCommonsStage { state } },
-                            _ => rsx! { EmptyManifold { state } },
+                            _ => rsx! { VibeEtalonHomeSurface { state } },
                         }
                     } else {
                         VolumeBody { current, state }
@@ -589,6 +592,7 @@ fn CommandOrbBar(mut state: Signal<ShellState>) -> Element {
     }
 }
 
+#[allow(dead_code)]
 #[component]
 fn EmptyManifold(mut state: Signal<ShellState>) -> Element {
     let qap_count = state.read().installed_qaps.len();

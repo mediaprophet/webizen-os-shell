@@ -22,6 +22,76 @@ use webizen_ua_os::{
     ClientOsPackagingConfig, DeviceSession, GuestAppKind, UpdateAction,
 };
 
+fn register_fonts_in_dir(
+    ctx: &mut aether_native::FontContext,
+    dir: &std::path::Path,
+    count: &mut usize,
+) {
+    use std::sync::Arc;
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            register_fonts_in_dir(ctx, &path, count);
+            continue;
+        }
+        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+            continue;
+        };
+        if !matches!(ext.to_ascii_lowercase().as_str(), "ttf" | "otf" | "ttc") {
+            continue;
+        }
+        if let Ok(bytes) = std::fs::read(&path) {
+            ctx.collection
+                .register_fonts(peniko::Blob::new(Arc::new(bytes)), None);
+            *count += 1;
+        }
+    }
+}
+
+fn build_webizen_font_ctx() -> aether_native::FontContext {
+    let mut ctx = aether_native::FontContext::new();
+    let mut loaded = 0usize;
+    for dir in state::vendor_font_dirs() {
+        register_fonts_in_dir(&mut ctx, &dir, &mut loaded);
+    }
+    if loaded > 0 {
+        eprintln!("Webizen Font Library: registered {loaded} vendor/user font files into FontContext");
+    }
+    ctx
+}
+
+fn build_webizen_window_icon() -> Option<aether_native::winit::icon::Icon> {
+    let size = 32u32;
+    let mut rgba = vec![0u8; (size * size * 4) as usize];
+    let c = (size as f32 - 1.0) * 0.5;
+    for y in 0..size {
+        for x in 0..size {
+            let dx = (x as f32 - c) / c;
+            let dy = (y as f32 - c) / c;
+            let r = (dx * dx + dy * dy).sqrt();
+            let idx = ((y * size + x) * 4) as usize;
+            if r <= 0.96 {
+                let ring = (r - 0.72).abs() < 0.09;
+                let horiz = (dy.abs() < 0.09 && r < 0.74) || (dx.abs() < 0.09 && r < 0.74);
+                let core = r < 0.24;
+                if core || ring {
+                    rgba[idx..idx + 4].copy_from_slice(&[56, 189, 248, 255]);
+                } else if horiz {
+                    rgba[idx..idx + 4].copy_from_slice(&[0, 230, 118, 220]);
+                } else {
+                    rgba[idx..idx + 4].copy_from_slice(&[12, 18, 34, 255]);
+                }
+            }
+        }
+    }
+    aether_native::winit::icon::RgbaIcon::new(rgba, size, size)
+        .ok()
+        .map(Into::into)
+}
+
 fn root() -> Element {
     rsx! { App {} }
 }
@@ -261,12 +331,18 @@ fn main() {
         }
     }
 
+    let window_icon = build_webizen_window_icon();
+    let mut win_attrs = aether_native::WindowAttributes::default()
+        .with_title("Webizen OS-Shell")
+        .with_surface_size(aether_native::LogicalSize::new(1360.0, 860.0))
+        .with_decorations(false)
+        .with_resizable(true);
+    if let Some(icon) = window_icon {
+        win_attrs = win_attrs.with_window_icon(Some(icon));
+    }
     let cfg = aether_native::Config::new()
-        .with_window_attributes(
-            aether_native::WindowAttributes::default()
-                .with_title("Webizen OS-Shell")
-                .with_surface_size(aether_native::LogicalSize::new(1280.0, 800.0)),
-        )
+        .with_window_attributes(win_attrs)
+        .with_font_ctx(build_webizen_font_ctx())
         .with_renderer_fallback(aether_native::RendererFallbackPolicy::CpuOnFailure);
     aether_native::try_launch_cfg(root, vec![], vec![Box::new(cfg)])
         .expect("Webizen OS-Shell native launch");

@@ -93,7 +93,7 @@ main#main {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+  font: 13px/1.44 "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--ink);
   background: var(--void);
 }
@@ -125,17 +125,60 @@ main#main {
   background: var(--void);
 }
 
-/* Primary 2-column + footer shell layout */
-.webizen-shell-root,
+/* Outer root wrapper (carries theme classes & hosts fixed overlays without entering the grid) */
+.webizen-shell-root {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Primary 3-band Flexbox shell layout (immune to negative grid-line overlap in Taffy/Blitz) */
 .shell {
   position: relative;
   z-index: 1;
   width: 100%;
   height: 100%;
-  display: grid;
-  grid-template-columns: 8.2rem minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+}
+
+.webizen-titlebar {
+  flex: 0 0 34px;
+  width: 100%;
+  height: 34px;
+  min-height: 34px;
+  max-height: 34px;
+}
+
+.shell-body {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+.shell-body > .halo {
+  flex: 0 0 7.6rem;
+  width: 7.6rem;
+  height: 100%;
+}
+
+.shell-body > .stage-wrap,
+.shell-body > main {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.shell > .footer {
+  flex: 0 0 auto;
+  width: 100%;
 }
 
 /* ============================================================================
@@ -289,10 +332,12 @@ main#main {
  * ============================================================================ */
 .stage-wrap {
   position: relative;
-  padding: 0.5rem 0.7rem;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 0.45rem 0.65rem;
+  display: flex;
+  flex-direction: column;
   gap: 0.45rem;
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -300,15 +345,17 @@ main#main {
 
 /* Top Continuity Ribbon (who · claim · handle · tool) */
 .ribbon-bar {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.38rem 0.75rem;
+  gap: 0.45rem;
+  padding: 0.3rem 0.6rem;
   border-radius: 10px;
   background: var(--surface-1);
   border: 1px solid var(--line);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
 }
 
 .ribbon-pills {

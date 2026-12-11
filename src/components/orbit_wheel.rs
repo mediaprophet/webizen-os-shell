@@ -2,7 +2,7 @@ use super::{
     auxiliary_windows::{jump_to_stage, AuxWindowBridge},
     volumes::admin::build_appliance_packages,
 };
-use crate::state::{session, ShellState, VolumeStage};
+use crate::state::{session, ShellState, UiRegister, VolumeStage};
 use aether::prelude::*;
 use std::{
     fs,
@@ -10,8 +10,9 @@ use std::{
     path::{Path, PathBuf},
 };
 use webizen_ua_os::{
-    classify_semantic_intent, resolve_holo_10d_specimen, run_three_node_mesh_simulation,
-    BrowserExecutionMode, SemanticIntentAction, UaOsHost, SENSITIVITY_SANCTUARY_LOCAL_MAX,
+    builtin_cartridges, classify_semantic_intent, resolve_holo_10d_specimen,
+    run_three_node_mesh_simulation, BrowserExecutionMode, SemanticIntentAction, UaOsHost,
+    SENSITIVITY_SANCTUARY_LOCAL_MAX,
 };
 
 const APPS: &[(&str, VolumeStage, &str, &str)] = &[
@@ -83,14 +84,23 @@ const APPS: &[(&str, VolumeStage, &str, &str)] = &[
 
 #[component]
 pub fn OrbitWheel(mut state: Signal<ShellState>) -> Element {
-    let qap_count = state.read().installed_qaps.len();
-    let sub_text = if qap_count == 0 {
-        "Search your workspaces, open a web or 3D spatial address, or ask a local helper.".to_string()
-    } else {
-        format!(
-            "Search your workspaces, open a web or 3D spatial address, or ask a local helper. {qap_count} installed apps are ready."
+    let (qap_count, active_theme, active_reg, help_on) = {
+        let s = state.read();
+        (
+            s.installed_qaps.len(),
+            s.theme_registry.active_id.clone(),
+            s.ui_register,
+            s.dev_help_tooltips_open,
         )
     };
+    let sub_text = if qap_count == 0 {
+        "Search your workspaces, switch studio looks, or open a web/3D address.".to_string()
+    } else {
+        format!(
+            "Search workspaces, switch studio looks, or open an address. {qap_count} apps ready."
+        )
+    };
+    let looks = builtin_cartridges();
     rsx! {
         div {
             id: "launcher",
@@ -102,12 +112,91 @@ pub fn OrbitWheel(mut state: Signal<ShellState>) -> Element {
             div {
                 id: "launcher-panel",
                 onclick: move |evt| evt.stop_propagation(),
-                h2 { id: "launcher-title", "Open an App or Run a Command" }
+                h2 { id: "launcher-title", "Universal Palette · Apps, Looks & Commands" }
                 p {
                     class: "sub",
                     "{sub_text}"
                 }
                 OmniIntentBar { state }
+                div {
+                    class: "launcher-quick-strip",
+                    style: "margin: 8px 0 10px; display: flex; flex-direction: column; gap: 6px;",
+                    div {
+                        style: "display: flex; align-items: center; gap: 6px; flex-wrap: wrap;",
+                        span {
+                            style: "font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.72;",
+                            "Studio Looks:"
+                        }
+                        for look in looks.iter() {
+                            {
+                                let id = look.cartridge_id.clone();
+                                let label = look.title.clone();
+                                let is_active = id == active_theme;
+                                let bg = if is_active { "var(--accent)" } else { "var(--panel-2)" };
+                                let fg = if is_active { "#081018" } else { "var(--ink)" };
+                                rsx! {
+                                    button {
+                                        key: "{id}",
+                                        r#type: "button",
+                                        style: "padding: 3px 8px; border-radius: 999px; font-size: 10px; border: 1px solid var(--border); background: {bg}; color: {fg}; cursor: pointer;",
+                                        onclick: move |_| {
+                                            let _ = state.write().adopt_theme(&id);
+                                        },
+                                        "{label}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div {
+                        style: "display: flex; align-items: center; gap: 6px; flex-wrap: wrap;",
+                        span {
+                            style: "font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.72;",
+                            "Help Style:"
+                        }
+                        for reg in UiRegister::ALL {
+                            {
+                                let is_active = reg == active_reg;
+                                let rlabel = reg.label();
+                                let bg = if is_active { "var(--accent-2)" } else { "var(--panel-2)" };
+                                let fg = if is_active { "#ffffff" } else { "var(--ink)" };
+                                rsx! {
+                                    button {
+                                        key: "{rlabel}",
+                                        r#type: "button",
+                                        style: "padding: 2px 8px; border-radius: 999px; font-size: 10px; border: 1px solid var(--border); background: {bg}; color: {fg}; cursor: pointer;",
+                                        onclick: move |_| {
+                                            let mut s = state.write();
+                                            s.ui_register = reg;
+                                            s.dev_help_tooltips_open = true;
+                                        },
+                                        "{rlabel}"
+                                    }
+                                }
+                            }
+                        }
+                        button {
+                            r#type: "button",
+                            style: "margin-left: auto; padding: 2px 8px; border-radius: 999px; font-size: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--ink); cursor: pointer;",
+                            onclick: move |_| {
+                                let mut s = state.write();
+                                s.launcher_open = false;
+                                s.font_library.ensure_system_fonts_scanned();
+                                s.font_library.drawer_open = true;
+                            },
+                            "🔤 Font Library"
+                        }
+                        button {
+                            r#type: "button",
+                            style: "padding: 2px 8px; border-radius: 999px; font-size: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--ink); cursor: pointer;",
+                            onclick: move |_| {
+                                let mut s = state.write();
+                                s.dev_help_tooltips_open = !s.dev_help_tooltips_open;
+                            },
+                            if help_on { "💡 Help: On" } else { "💡 Help: Off" }
+                        }
+                    }
+                }
                 ul {
                     id: "launcher-list",
                     role: "listbox",

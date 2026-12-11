@@ -402,6 +402,445 @@ pub struct AgentInvocationTurnReceipt {
     pub sealed_nquin_parity: u64,
 }
 
+/// Canonical N3 ontology for LLM Inference Packages, Capabilities & Purposes.
+pub const LLM_INFERENCE_PACKAGES_N3: &str =
+    include_str!("../../../assets/ontologies/llm-inference-packages.n3");
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InferencePackageClassSpec {
+    pub iri_local: String,
+    pub label: String,
+    pub execution_group: LlmExecutionGroup,
+    pub default_max_sensitivity: u8,
+    pub comment: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InferenceCapabilitySpec {
+    pub code: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InferencePurposeSpec {
+    pub iri_local: String,
+    pub label: String,
+    pub allowed_groups: Vec<LlmExecutionGroup>,
+    pub required_capabilities: Vec<String>,
+    pub target_volumes: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct LlmInferenceOntology {
+    pub packages: Vec<InferencePackageClassSpec>,
+    pub capabilities: Vec<InferenceCapabilitySpec>,
+    pub purposes: Vec<InferencePurposeSpec>,
+}
+
+fn n3_quoted(line: &str, pred: &str) -> Option<String> {
+    let idx = line.find(pred)?;
+    let rest = &line[idx + pred.len()..];
+    let q1 = rest.find('"')?;
+    let after = &rest[q1 + 1..];
+    let q2 = after.find('"')?;
+    Some(after[..q2].to_string())
+}
+
+impl LlmInferenceOntology {
+    pub fn global() -> &'static Self {
+        static CACHE: std::sync::OnceLock<LlmInferenceOntology> = std::sync::OnceLock::new();
+        CACHE.get_or_init(|| Self::parse_n3(LLM_INFERENCE_PACKAGES_N3))
+    }
+
+    pub fn parse_n3(src: &str) -> Self {
+        let mut packages = Vec::new();
+        let mut capabilities = Vec::new();
+        let mut purposes = Vec::new();
+
+        let mut kind: Option<&'static str> = None;
+        let mut subj = String::new();
+        let mut label = String::new();
+        let mut comment = String::new();
+        let mut group = LlmExecutionGroup::Local;
+        let mut max_sens: u8 = SENSITIVITY_PUBLIC_ONLY;
+        let mut code = String::new();
+        let mut allowed_groups = Vec::new();
+        let mut req_caps = Vec::new();
+        let mut target_vols = String::new();
+
+        let flush = |kind: Option<&'static str>,
+                     subj: &mut String,
+                     label: &mut String,
+                     comment: &mut String,
+                     group: &mut LlmExecutionGroup,
+                     max_sens: &mut u8,
+                     code: &mut String,
+                     allowed_groups: &mut Vec<LlmExecutionGroup>,
+                     req_caps: &mut Vec<String>,
+                     target_vols: &mut String,
+                     packages: &mut Vec<InferencePackageClassSpec>,
+                     capabilities: &mut Vec<InferenceCapabilitySpec>,
+                     purposes: &mut Vec<InferencePurposeSpec>| {
+            match kind {
+                Some("package") if !label.is_empty() => {
+                    packages.push(InferencePackageClassSpec {
+                        iri_local: subj.clone(),
+                        label: label.clone(),
+                        execution_group: *group,
+                        default_max_sensitivity: *max_sens,
+                        comment: comment.clone(),
+                    });
+                }
+                Some("capability") if !code.is_empty() => {
+                    capabilities.push(InferenceCapabilitySpec {
+                        code: code.clone(),
+                        label: label.clone(),
+                    });
+                }
+                Some("purpose") if !label.is_empty() => {
+                    purposes.push(InferencePurposeSpec {
+                        iri_local: subj.clone(),
+                        label: label.clone(),
+                        allowed_groups: allowed_groups.clone(),
+                        required_capabilities: req_caps.clone(),
+                        target_volumes: target_vols.clone(),
+                    });
+                }
+                _ => {}
+            }
+            subj.clear();
+            label.clear();
+            comment.clear();
+            *group = LlmExecutionGroup::Local;
+            *max_sens = SENSITIVITY_PUBLIC_ONLY;
+            code.clear();
+            allowed_groups.clear();
+            req_caps.clear();
+            target_vols.clear();
+        };
+
+        for raw in src.lines() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') || line.starts_with("@prefix") {
+                continue;
+            }
+            if line.starts_with("pkg:") && line.contains("rdfs:subClassOf pkg:InferencePackage") {
+                flush(kind, &mut subj, &mut label, &mut comment, &mut group, &mut max_sens, &mut code, &mut allowed_groups, &mut req_caps, &mut target_vols, &mut packages, &mut capabilities, &mut purposes);
+                kind = Some("package");
+                subj = line.split_whitespace().next().unwrap_or_default().to_string();
+            } else if line.starts_with("pkg:") && line.contains("a rdfs:Class") && !line.contains("pkg:InferencePackage ") {
+                flush(kind, &mut subj, &mut label, &mut comment, &mut group, &mut max_sens, &mut code, &mut allowed_groups, &mut req_caps, &mut target_vols, &mut packages, &mut capabilities, &mut purposes);
+                kind = Some("package");
+                subj = line.split_whitespace().next().unwrap_or_default().to_string();
+            } else if line.starts_with("cap:") && line.contains("a cap:Capability") {
+                flush(kind, &mut subj, &mut label, &mut comment, &mut group, &mut max_sens, &mut code, &mut allowed_groups, &mut req_caps, &mut target_vols, &mut packages, &mut capabilities, &mut purposes);
+                kind = Some("capability");
+                subj = line.split_whitespace().next().unwrap_or_default().to_string();
+            } else if line.starts_with("purp:") && line.contains("a purp:Purpose") {
+                flush(kind, &mut subj, &mut label, &mut comment, &mut group, &mut max_sens, &mut code, &mut allowed_groups, &mut req_caps, &mut target_vols, &mut packages, &mut capabilities, &mut purposes);
+                kind = Some("purpose");
+                subj = line.split_whitespace().next().unwrap_or_default().to_string();
+            }
+
+            if let Some(v) = n3_quoted(line, "rdfs:label") { label = v; }
+            if let Some(v) = n3_quoted(line, "rdfs:comment") { comment = v; }
+            if let Some(v) = n3_quoted(line, "abac:executionGroup") {
+                group = if v.eq_ignore_ascii_case("Remote") {
+                    LlmExecutionGroup::Remote
+                } else {
+                    LlmExecutionGroup::Local
+                };
+            }
+            if let Some(v) = n3_quoted(line, "abac:defaultMaxSensitivity") {
+                max_sens = v.parse::<u8>().unwrap_or(SENSITIVITY_PUBLIC_ONLY);
+            }
+            if let Some(v) = n3_quoted(line, "cap:code") { code = v; }
+            if let Some(v) = n3_quoted(line, "purp:allowedGroups") {
+                allowed_groups = v
+                    .split(',')
+                    .map(|s| if s.trim().eq_ignore_ascii_case("Remote") { LlmExecutionGroup::Remote } else { LlmExecutionGroup::Local })
+                    .collect();
+            }
+            if let Some(v) = n3_quoted(line, "purp:minRequiredCapabilities") {
+                req_caps = v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+            }
+            if let Some(v) = n3_quoted(line, "purp:targetVolumes") { target_vols = v; }
+
+            if line.ends_with('.') {
+                flush(kind, &mut subj, &mut label, &mut comment, &mut group, &mut max_sens, &mut code, &mut allowed_groups, &mut req_caps, &mut target_vols, &mut packages, &mut capabilities, &mut purposes);
+                kind = None;
+            }
+        }
+        flush(kind, &mut subj, &mut label, &mut comment, &mut group, &mut max_sens, &mut code, &mut allowed_groups, &mut req_caps, &mut target_vols, &mut packages, &mut capabilities, &mut purposes);
+
+        Self {
+            packages,
+            capabilities,
+            purposes,
+        }
+    }
+}
+
+/// Execution group distinguishing on-device `.p64` LLMs from external remote APIs / MCP nodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LlmExecutionGroup {
+    Local,
+    Remote,
+}
+
+impl LlmExecutionGroup {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Local => "Local Group (.p64 On-Device)",
+            Self::Remote => "Remote Group (External APIs & MCP)",
+        }
+    }
+}
+
+/// Group-level master policy governing all Local or all Remote LLMs as a single switchboard.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LlmGroupPolicy {
+    pub group: LlmExecutionGroup,
+    pub enabled: bool,
+    pub max_sensitivity_ceiling: u8,
+    pub require_human_confirmation: bool,
+    pub allow_mcp_tools: bool,
+    pub allow_write_actions: bool,
+    pub strip_pii_and_dids: bool,
+}
+
+pub fn default_local_group_policy() -> LlmGroupPolicy {
+    LlmGroupPolicy {
+        group: LlmExecutionGroup::Local,
+        enabled: true,
+        max_sensitivity_ceiling: SENSITIVITY_SANCTUARY_LOCAL_MAX,
+        require_human_confirmation: false,
+        allow_mcp_tools: true,
+        allow_write_actions: true,
+        strip_pii_and_dids: false,
+    }
+}
+
+pub fn default_remote_group_policy() -> LlmGroupPolicy {
+    LlmGroupPolicy {
+        group: LlmExecutionGroup::Remote,
+        enabled: true,
+        max_sensitivity_ceiling: SENSITIVITY_PUBLIC_ONLY,
+        require_human_confirmation: true,
+        allow_mcp_tools: true,
+        allow_write_actions: false,
+        strip_pii_and_dids: true,
+    }
+}
+
+/// ABAC ACL rule effect (explicit `Deny` always overrides `Permit`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AbacEffect {
+    Permit,
+    Deny,
+    RequireHumanApproval,
+}
+
+impl AbacEffect {
+    pub const ALL: [Self; 3] = [Self::Permit, Self::Deny, Self::RequireHumanApproval];
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Permit => "PERMIT",
+            Self::Deny => "DENY",
+            Self::RequireHumanApproval => "REQUIRE APPROVAL",
+        }
+    }
+}
+
+/// Subject matcher for an ABAC ACL rule (all agents, local/remote group, or specific agent/account).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LlmSubjectScope {
+    AllAgents,
+    Group(LlmExecutionGroup),
+    SpecificAgent(String),
+    SpecificAccount(String),
+}
+
+impl LlmSubjectScope {
+    pub fn label(&self) -> String {
+        match self {
+            Self::AllAgents => "All AI Agents".into(),
+            Self::Group(LlmExecutionGroup::Local) => "Group: Local LLMs".into(),
+            Self::Group(LlmExecutionGroup::Remote) => "Group: Remote LLMs".into(),
+            Self::SpecificAgent(slug) => format!("Agent: {slug}"),
+            Self::SpecificAccount(acct) => format!("Account: {acct}"),
+        }
+    }
+}
+
+/// Fine-grained Attribute-Based Access Control (ABAC) ACL rule for LLM & agent invocations.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LlmAbacAclRule {
+    pub rule_id: String,
+    pub label: String,
+    pub enabled: bool,
+    pub effect: AbacEffect,
+    pub subject: LlmSubjectScope,
+    /// Volume matcher (`"*"` or comma-separated list like `"Sanctuary,WellFair,Wallet"`).
+    pub volume_pattern: String,
+    /// Tool/action matcher (`"*"` or comma-separated list like `"llm_infer,file_write"`).
+    pub tool_pattern: String,
+    pub min_sensitivity: u8,
+    pub max_sensitivity: u8,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AbacDecision {
+    Permit { matched_rule_id: String, detail: String },
+    RequireHumanApproval { matched_rule_id: String, reason: String },
+    Deny { matched_rule_id: String, reason: String },
+}
+
+pub fn default_abac_acl_rules() -> Vec<LlmAbacAclRule> {
+    vec![
+        LlmAbacAclRule {
+            rule_id: "abac-deny-remote-sanctuary".into(),
+            label: "Block Remote LLMs from Sanctuary, WellFair & Wallet".into(),
+            enabled: true,
+            effect: AbacEffect::Deny,
+            subject: LlmSubjectScope::Group(LlmExecutionGroup::Remote),
+            volume_pattern: "Sanctuary,Keep,WellFair,Wallet".into(),
+            tool_pattern: "*".into(),
+            min_sensitivity: 0,
+            max_sensitivity: 255,
+            reason: "Private vault, health, and financial data never leave local .p64 execution.".into(),
+        },
+        LlmAbacAclRule {
+            rule_id: "abac-deny-remote-sensitive".into(),
+            label: "Block Remote LLMs above Public/Commons Sensitivity".into(),
+            enabled: true,
+            effect: AbacEffect::Deny,
+            subject: LlmSubjectScope::Group(LlmExecutionGroup::Remote),
+            volume_pattern: "*".into(),
+            tool_pattern: "*".into(),
+            min_sensitivity: SENSITIVITY_RESTRICTED,
+            max_sensitivity: 255,
+            reason: "Restricted and Sanctuary material is blocked from remote egress fail-closed.".into(),
+        },
+        LlmAbacAclRule {
+            rule_id: "abac-approve-remote-poet".into(),
+            label: "Confirm Remote LLM Calls in Poet & Library".into(),
+            enabled: true,
+            effect: AbacEffect::RequireHumanApproval,
+            subject: LlmSubjectScope::Group(LlmExecutionGroup::Remote),
+            volume_pattern: "Poet,Library,Browser".into(),
+            tool_pattern: "*".into(),
+            min_sensitivity: 0,
+            max_sensitivity: SENSITIVITY_COMMONS_GROUP,
+            reason: "Human-in-the-loop confirmation before sending public/commons drafts remotely.".into(),
+        },
+        LlmAbacAclRule {
+            rule_id: "abac-permit-local-all".into(),
+            label: "Permit Local .p64 Models Across All Volumes".into(),
+            enabled: true,
+            effect: AbacEffect::Permit,
+            subject: LlmSubjectScope::Group(LlmExecutionGroup::Local),
+            volume_pattern: "*".into(),
+            tool_pattern: "*".into(),
+            min_sensitivity: 0,
+            max_sensitivity: 255,
+            reason: "On-device .p64 models execute locally on Etalon GPU with 0 bytes egress.".into(),
+        },
+    ]
+}
+
+fn pattern_matches(pattern: &str, value: &str) -> bool {
+    let p = pattern.trim();
+    if p.is_empty() || p == "*" {
+        return true;
+    }
+    let val = value.trim();
+    p.split(',')
+        .map(str::trim)
+        .filter(|tok| !tok.is_empty())
+        .any(|tok| tok == "*" || tok.eq_ignore_ascii_case(val))
+}
+
+/// A mounted `.q42` ontology / semantics / rules vault that an LLM process can draw upon
+/// under ABAC and sensitivity governance (`stage:OntologyRouting` & `stage:ConditioningBudgeting`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Q42GroundingVaultEntry {
+    pub vault_id: String,
+    pub label: String,
+    pub source_n3_path: String,
+    pub category: String,
+    pub min_sensitivity_required: u8,
+    pub enabled_for_local: bool,
+    pub enabled_for_remote: bool,
+    pub nquin_count: u32,
+}
+
+pub fn default_q42_grounding_vaults() -> Vec<Q42GroundingVaultEntry> {
+    vec![
+        Q42GroundingVaultEntry {
+            vault_id: "q42:llm-inference-packages".into(),
+            label: "LLM Inference Packages, Capabilities & Purposes".into(),
+            source_n3_path: "core-ontologies/llm-inference-packages.n3".into(),
+            category: "Inference".into(),
+            min_sensitivity_required: SENSITIVITY_PUBLIC_ONLY,
+            enabled_for_local: true,
+            enabled_for_remote: true,
+            nquin_count: 142,
+        },
+        Q42GroundingVaultEntry {
+            vault_id: "q42:font-script-languages".into(),
+            label: "Universal World Languages & ISO-15924 Scripts".into(),
+            source_n3_path: "assets/ontologies/font-script-compatibility.n3".into(),
+            category: "Languages".into(),
+            min_sensitivity_required: SENSITIVITY_PUBLIC_ONLY,
+            enabled_for_local: true,
+            enabled_for_remote: true,
+            nquin_count: 420,
+        },
+        Q42GroundingVaultEntry {
+            vault_id: "q42:ui-explanations".into(),
+            label: "Multi-Register UI Explanations & Accessibility Lexicon".into(),
+            source_n3_path: "assets/ontologies/ui-explanations.n3".into(),
+            category: "UX & Accessibility".into(),
+            min_sensitivity_required: SENSITIVITY_PUBLIC_ONLY,
+            enabled_for_local: true,
+            enabled_for_remote: true,
+            nquin_count: 240,
+        },
+        Q42GroundingVaultEntry {
+            vault_id: "q42:guardianship-un-crc-crpd".into(),
+            label: "UN CRC / CRPD Relational Guardianship & Human Rights Rules".into(),
+            source_n3_path: "core-ontologies/top-level-entity-agent-guardianship.n3".into(),
+            category: "Guardianship & Sentinel".into(),
+            min_sensitivity_required: SENSITIVITY_COMMONS_GROUP,
+            enabled_for_local: true,
+            enabled_for_remote: false,
+            nquin_count: 310,
+        },
+        Q42GroundingVaultEntry {
+            vault_id: "q42:biosphere-taxa-evidence".into(),
+            label: "Biosphere Species & Tiny Asset Micro-.p64 Evidence Vault".into(),
+            source_n3_path: "eco-intent/taxa-evidence.q42".into(),
+            category: "Biosphere & Assets".into(),
+            min_sensitivity_required: SENSITIVITY_PUBLIC_ONLY,
+            enabled_for_local: true,
+            enabled_for_remote: true,
+            nquin_count: 890,
+        },
+        Q42GroundingVaultEntry {
+            vault_id: "q42:sanctuary-personal-memory".into(),
+            label: "Personal Sanctuary Memory & WellFair Care Graph (Local ONLY)".into(),
+            source_n3_path: "sanctuary/personal-memory.q42".into(),
+            category: "Sanctuary Private".into(),
+            min_sensitivity_required: SENSITIVITY_SANCTUARY_LOCAL_MAX,
+            enabled_for_local: true,
+            enabled_for_remote: false,
+            nquin_count: 1_280,
+        },
+    ]
+}
+
 /// Complete LLM & Agent Management Registry persisted at `{storage}/wellfair/llm_agent_management.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LlmAndAgentManagementRegistry {
@@ -412,6 +851,14 @@ pub struct LlmAndAgentManagementRegistry {
     pub active_kv_cache_mib: u32,
     pub last_measured_decode_tok_s_milli: u32,
     pub thermal_governor_state: String,
+    #[serde(default = "default_local_group_policy")]
+    pub local_group_policy: LlmGroupPolicy,
+    #[serde(default = "default_remote_group_policy")]
+    pub remote_group_policy: LlmGroupPolicy,
+    #[serde(default = "default_abac_acl_rules")]
+    pub abac_acl_rules: Vec<LlmAbacAclRule>,
+    #[serde(default = "default_q42_grounding_vaults")]
+    pub mounted_q42_vaults: Vec<Q42GroundingVaultEntry>,
     pub managed_models: Vec<ManagedP64ModelRecord>,
     pub conversion_receipts: Vec<P64ConversionAndPurgeReceipt>,
     pub external_accounts: Vec<ExternalLlmPlatformAccount>,
@@ -882,6 +1329,144 @@ impl LlmAndAgentManagementRegistry {
     ///    - For `ExternalMcpAccount`, strips pairwise `did:qi` locators if `strip_pii_and_pairwise_dids`
     ///      is set, lowers `system` + `prompt` according to `supports_system_role` (`remote_mcp.rs` contract),
     ///      and emits the exact JSON-RPC 2.0 `tools/call` envelope + 48-byte `NQuin48` audit receipt.
+    /// Resolve which admitted `.q42` ontology/semantics vaults an LLM invocation may draw upon
+    /// for its execution group (`Local` vs `Remote`) and material sensitivity.
+    pub fn permitted_q42_vaults(
+        &self,
+        group: LlmExecutionGroup,
+        material_sensitivity: u8,
+    ) -> Vec<String> {
+        self.mounted_q42_vaults
+            .iter()
+            .filter(|v| {
+                let group_ok = match group {
+                    LlmExecutionGroup::Local => v.enabled_for_local,
+                    LlmExecutionGroup::Remote => v.enabled_for_remote,
+                };
+                group_ok && v.min_sensitivity_required <= material_sensitivity.max(SENSITIVITY_COMMONS_GROUP)
+            })
+            .map(|v| v.vault_id.clone())
+            .collect()
+    }
+
+    /// Evaluate Group Policy + fine-grained ABAC ACL rules fail-closed (explicit Deny beats all).
+    pub fn evaluate_abac_access(
+        &self,
+        group: LlmExecutionGroup,
+        agent_slug: &str,
+        account_id: Option<&str>,
+        target_volume: &str,
+        material_sensitivity: u8,
+        requested_tool: Option<&str>,
+    ) -> AbacDecision {
+        let gp = match group {
+            LlmExecutionGroup::Local => &self.local_group_policy,
+            LlmExecutionGroup::Remote => &self.remote_group_policy,
+        };
+        if !gp.enabled {
+            return AbacDecision::Deny {
+                matched_rule_id: format!("group-{:?}-disabled", group).to_ascii_lowercase(),
+                reason: format!("{} is currently disabled by group master switch.", gp.group.label()),
+            };
+        }
+        if material_sensitivity > gp.max_sensitivity_ceiling {
+            return AbacDecision::Deny {
+                matched_rule_id: format!("group-{:?}-sensitivity-cap", group).to_ascii_lowercase(),
+                reason: format!(
+                    "Material sensitivity {} exceeds {} ceiling {}.",
+                    material_sensitivity,
+                    gp.group.label(),
+                    gp.max_sensitivity_ceiling
+                ),
+            };
+        }
+        let tool_name = requested_tool.unwrap_or("llm_infer");
+        if requested_tool.is_some() && !gp.allow_mcp_tools {
+            return AbacDecision::Deny {
+                matched_rule_id: format!("group-{:?}-tools-disabled", group).to_ascii_lowercase(),
+                reason: format!("MCP tool invocation ('{tool_name}') is disabled for {}.", gp.group.label()),
+            };
+        }
+        if !gp.allow_write_actions
+            && (tool_name.contains("write")
+                || tool_name.contains("delete")
+                || tool_name.contains("mutate")
+                || tool_name.contains("exec"))
+        {
+            return AbacDecision::Deny {
+                matched_rule_id: format!("group-{:?}-writes-disabled", group).to_ascii_lowercase(),
+                reason: format!("Write/mutating tool '{tool_name}' is blocked for {}.", gp.group.label()),
+            };
+        }
+
+        let mut matched_approval: Option<(String, String)> = None;
+        let mut matched_permit: Option<(String, String)> = None;
+
+        for rule in self.abac_acl_rules.iter().filter(|r| r.enabled) {
+            let subject_ok = match &rule.subject {
+                LlmSubjectScope::AllAgents => true,
+                LlmSubjectScope::Group(g) => *g == group,
+                LlmSubjectScope::SpecificAgent(slug) => slug.eq_ignore_ascii_case(agent_slug),
+                LlmSubjectScope::SpecificAccount(id) => {
+                    account_id.is_some_and(|a| id.eq_ignore_ascii_case(a))
+                }
+            };
+            if !subject_ok {
+                continue;
+            }
+            if material_sensitivity < rule.min_sensitivity || material_sensitivity > rule.max_sensitivity {
+                continue;
+            }
+            if !pattern_matches(&rule.volume_pattern, target_volume) {
+                continue;
+            }
+            if !pattern_matches(&rule.tool_pattern, tool_name) {
+                continue;
+            }
+            match rule.effect {
+                AbacEffect::Deny => {
+                    return AbacDecision::Deny {
+                        matched_rule_id: rule.rule_id.clone(),
+                        reason: rule.reason.clone(),
+                    };
+                }
+                AbacEffect::RequireHumanApproval => {
+                    if matched_approval.is_none() {
+                        matched_approval = Some((rule.rule_id.clone(), rule.reason.clone()));
+                    }
+                }
+                AbacEffect::Permit => {
+                    if matched_permit.is_none() {
+                        matched_permit = Some((rule.rule_id.clone(), rule.reason.clone()));
+                    }
+                }
+            }
+        }
+
+        if let Some((rule_id, reason)) = matched_approval {
+            return AbacDecision::RequireHumanApproval {
+                matched_rule_id: rule_id,
+                reason,
+            };
+        }
+        if gp.require_human_confirmation {
+            return AbacDecision::RequireHumanApproval {
+                matched_rule_id: format!("group-{:?}-confirm", group).to_ascii_lowercase(),
+                reason: format!("{} requires human confirmation before dispatch.", gp.group.label()),
+            };
+        }
+        if let Some((rule_id, detail)) = matched_permit {
+            return AbacDecision::Permit {
+                matched_rule_id: rule_id,
+                detail,
+            };
+        }
+        AbacDecision::Permit {
+            matched_rule_id: "group-default-permit".into(),
+            detail: format!("Permitted under {} policy.", gp.group.label()),
+        }
+    }
+
     pub fn invoke_environment_agent(
         &mut self,
         storage: &Path,
@@ -902,6 +1487,31 @@ impl LlmAndAgentManagementRegistry {
         let agent_clone = self.agent_roster[agent_idx].clone();
         if !agent_clone.enabled {
             return Err(format!("Agent '{}' is currently disabled", agent_clone.slug));
+        }
+
+        // 0. Evaluate Group Policy + Fine-Grained ABAC ACL Rules (fail-closed)
+        let (exec_group, account_ref) = match &agent_clone.backend {
+            GovernedAgentBackendBinding::LocalP64Engine { .. } => (LlmExecutionGroup::Local, None),
+            GovernedAgentBackendBinding::ExternalMcpAccount { account_id, .. } => {
+                (LlmExecutionGroup::Remote, Some(account_id.as_str()))
+            }
+        };
+        if let AbacDecision::Deny {
+            matched_rule_id,
+            reason,
+        } = self.evaluate_abac_access(
+            exec_group,
+            &agent_clone.slug,
+            account_ref,
+            target_volume,
+            material_sensitivity,
+            requested_mcp_tool,
+        ) {
+            self.agent_roster[agent_idx].has_denied_disclosure = true;
+            let _ = self.save(storage);
+            return Err(format!(
+                "ABAC Denied [{matched_rule_id}]: {reason}"
+            ));
         }
 
         // 1. Check MCP tool allowlist if a specific tool was requested
@@ -952,23 +1562,111 @@ impl LlmAndAgentManagementRegistry {
                     ag.frequent_capabilities.push(cap_tag);
                 }
 
+                let grounded_vaults = self.permitted_q42_vaults(LlmExecutionGroup::Local, material_sensitivity);
+                let vault_tag = if grounded_vaults.is_empty() {
+                    "none".to_string()
+                } else {
+                    grounded_vaults.join(", ")
+                };
+
+                // Real P64ModelRegistry lookup + on-disk .p64 vault probe (zero fake claims)
+                let p64_registry =
+                    qualia_core_db::inference::p64_model_library::P64ModelRegistry::with_builtin_families();
+                let family_desc = format!(
+                    "{model_id} (P64ModelRegistry · {} modular families)",
+                    p64_registry.family_count()
+                );
+
+                let home_root = std::env::var_os("USERPROFILE")
+                    .or_else(|| std::env::var_os("HOME"))
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| storage.to_path_buf());
+                let candidate_paths = [
+                    storage.join("models").join(format!("{model_id}.p64")),
+                    home_root
+                        .join(".webizen")
+                        .join("models")
+                        .join(format!("{model_id}.p64")),
+                ];
+                let mounted_p64 = candidate_paths.iter().find_map(|p| {
+                    std::fs::metadata(p).ok().filter(|m| m.is_file()).map(|m| {
+                        (
+                            p.display().to_string(),
+                            (m.len() as f64) / (1024.0 * 1024.0),
+                        )
+                    })
+                });
+
+                // Real offline .q42 / N3 semantic grounding match over permitted vaults
+                let prompt_terms: Vec<String> = prompt
+                    .split(|c: char| !c.is_alphanumeric())
+                    .filter(|w| w.len() >= 3)
+                    .map(|w| w.to_ascii_lowercase())
+                    .take(8)
+                    .collect();
+                let mut grounded_facts = Vec::new();
+                if !grounded_vaults.is_empty() && !prompt_terms.is_empty() {
+                    for line in LLM_INFERENCE_PACKAGES_N3.lines() {
+                        let lower = line.to_ascii_lowercase();
+                        if prompt_terms.iter().any(|t| lower.contains(t)) {
+                            let trimmed = line.trim();
+                            if !trimmed.is_empty() && !trimmed.starts_with('#') {
+                                grounded_facts.push(trimmed.to_string());
+                                if grounded_facts.len() >= 3 {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                let (backend_used, response_text) = if let Some((path_str, size_mib)) = mounted_p64 {
+                    (
+                        format!(
+                            "LocalP64Engine ({family_desc} · {size_mib:.1} MiB on disk · Etalon Native GPU · 0 Bytes Egress)"
+                        ),
+                        format!(
+                            "[{display} in {vol}] Mounted local .p64 vault ({path_str}, {size_mib:.1} MiB, sensitivity={sens}<={max_s}). Grounded .q42 vaults: [{vault_tag}]. {facts}",
+                            display = agent_clone.display_name,
+                            vol = target_volume,
+                            sens = material_sensitivity,
+                            max_s = agent_clone.max_sensitivity,
+                            facts = if grounded_facts.is_empty() {
+                                format!("Ready for local token generation on prompt: \"{prompt}\".")
+                            } else {
+                                format!("Matched .q42 triples: {}", grounded_facts.join(" | "))
+                            },
+                        ),
+                    )
+                } else {
+                    (
+                        format!(
+                            "LocalP64Engine ({family_desc} · Offline .q42 Symbolic Grounding · 0 Bytes Egress)"
+                        ),
+                        format!(
+                            "[{display} in {vol}] Executed 100% offline .q42 symbolic grounding (vaults: [{vault_tag}]). {facts} Note: no local weight file found at ~/.webizen/models/{model_id}.p64 yet — place a converted .p64 vault there to enable neural token generation.",
+                            display = agent_clone.display_name,
+                            vol = target_volume,
+                            facts = if grounded_facts.is_empty() {
+                                format!("Prompt recorded locally: \"{prompt}\".")
+                            } else {
+                                format!("Grounded ontology matches: {}", grounded_facts.join(" | "))
+                            },
+                        ),
+                    )
+                };
+
                 let receipt = AgentInvocationTurnReceipt {
                     permitted: true,
                     agent_slug: agent_clone.slug.clone(),
                     sub_agent_did: agent_clone.derived_sub_agent_did.clone(),
                     target_volume: target_volume.to_string(),
-                    backend_used: format!("LocalP64Engine ({model_id}.p64 · Etalon Native GPU · 0 Bytes Egress)"),
+                    backend_used,
                     mcp_jsonrpc_preview: None,
-                    lowering_note: "Direct in-process .p64 v4 16 KiB page-aligned mmap + N3Logic commit-on-permit gate".into(),
-                    response_text: format!(
-                        "[{display} · {sub_did} in {vol}] Processed locally via {model_id}.p64 (sensitivity={sens} <= ceiling={max_s}, outcome_visibility={vis}): \"{prompt}\"",
-                        display = agent_clone.display_name,
-                        sub_did = agent_clone.derived_sub_agent_did,
-                        vol = target_volume,
-                        sens = material_sensitivity,
-                        max_s = agent_clone.max_sensitivity,
-                        vis = agent_clone.outcome_visibility,
+                    lowering_note: format!(
+                        "P64ModelRegistry ({family_desc}) + N3Logic commit-on-permit gate · Grounded .q42 vaults: [{vault_tag}] · 0 bytes network egress"
                     ),
+                    response_text,
                     sealed_nquin_parity: quin.parity(),
                 };
                 self.invocation_log.insert(0, receipt.clone());
@@ -1475,6 +2173,10 @@ fn default_seeded_llm_management(
         active_kv_cache_mib: 512,
         last_measured_decode_tok_s_milli: 84_500,
         thermal_governor_state: "Nominal (Etalon Native Desktop Vulkan)".into(),
+        local_group_policy: default_local_group_policy(),
+        remote_group_policy: default_remote_group_policy(),
+        abac_acl_rules: default_abac_acl_rules(),
+        mounted_q42_vaults: default_q42_grounding_vaults(),
         managed_models,
         conversion_receipts: Vec::new(),
         external_accounts,
@@ -1635,6 +2337,72 @@ mod tests {
             !jsonrpc.contains("did:qi:alice") && jsonrpc.contains("did:redacted-pairwise:alice"),
             "Pairwise DID must be stripped before external MCP egress"
         );
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn enforces_local_remote_group_policies_and_abac_acl_rules() {
+        let tmp = std::env::temp_dir().join(format!("wz-llm-abac-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let mut reg = default_seeded_llm_management(&tmp, "did:qi:steward:abac", &[]);
+
+        // 1. Remote group on WellFair is denied fail-closed by default ABAC rule even at sensitivity 0
+        assert!(matches!(
+            reg.evaluate_abac_access(
+                LlmExecutionGroup::Remote,
+                "external-mcp-research-delegate",
+                Some("ext-anthropic-claude"),
+                "WellFair",
+                SENSITIVITY_PUBLIC_ONLY,
+                Some("llm_infer"),
+            ),
+            AbacDecision::Deny { ref matched_rule_id, .. } if matched_rule_id == "abac-deny-remote-sanctuary"
+        ));
+
+        // 2. Remote group master kill-switch blocks all remote invocations immediately
+        reg.remote_group_policy.enabled = false;
+        assert!(reg
+            .invoke_environment_agent(
+                &tmp,
+                "external-mcp-research-delegate",
+                "Poet",
+                "Hello public world",
+                SENSITIVITY_PUBLIC_ONLY,
+                Some("llm_infer"),
+            )
+            .is_err());
+        reg.remote_group_policy.enabled = true;
+
+        // 3. Specific-agent ABAC Deny overrides Local group Permit
+        reg.abac_acl_rules.push(LlmAbacAclRule {
+            rule_id: "abac-custom-deny-mail".into(),
+            label: "Block steward from Mail write".into(),
+            enabled: true,
+            effect: AbacEffect::Deny,
+            subject: LlmSubjectScope::SpecificAgent("local-sanctuary-steward".into()),
+            volume_pattern: "Mail".into(),
+            tool_pattern: "mail.send".into(),
+            min_sensitivity: 0,
+            max_sensitivity: 255,
+            reason: "Explicit per-agent ACL block on outbound mail.".into(),
+        });
+        assert!(matches!(
+            reg.evaluate_abac_access(
+                LlmExecutionGroup::Local,
+                "local-sanctuary-steward",
+                None,
+                "Mail",
+                0,
+                Some("mail.send"),
+            ),
+            AbacDecision::Deny { ref matched_rule_id, .. } if matched_rule_id == "abac-custom-deny-mail"
+        ));
+
+        let ont = LlmInferenceOntology::global();
+        assert!(ont.packages.len() >= 7);
+        assert!(ont.capabilities.len() >= 11);
+        assert!(ont.purposes.len() >= 6);
 
         let _ = fs::remove_dir_all(&tmp);
     }

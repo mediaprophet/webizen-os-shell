@@ -92,8 +92,8 @@ impl ThemeCartridgeRegistry {
     }
 }
 
-/// Six original, IP-clean built-in cartridges.
-pub fn builtin_cartridges() -> [ThemeCartridgeManifest; 6] {
+/// Ten original, IP-clean built-in cartridges (6 spatial + 4 transformational studio themes).
+pub fn builtin_cartridges() -> [ThemeCartridgeManifest; 10] {
     [
         ThemeCartridgeManifest {
             cartridge_id: "theme-holosonic".into(),
@@ -105,6 +105,62 @@ pub fn builtin_cartridges() -> [ThemeCartridgeManifest; 6] {
             acoustic_profile: "soft-chime".into(),
             ink_srgb: [238, 244, 250],
             panel_srgb: [16, 26, 42],
+            wcag_contrast_min: 7.0,
+            reduced_motion_equivalent: true,
+            built_in: true,
+        },
+        ThemeCartridgeManifest {
+            cartridge_id: "theme-atelier-ivory".into(),
+            title: "Atelier Daylight Paper".into(),
+            geometry_blurb: "Warm alabaster daylight studio with Swiss editorial contrast, cobalt & terracotta accents, and subtle drafting grid.".into(),
+            topology: SpatialManifoldTopology::PlanarDesktopGrid,
+            shader_profile: PostProcessShaderProfile::CleanSpatialSrgb,
+            vibe_source: HOLOSONIC_VIBE.into(),
+            acoustic_profile: "soft-chime".into(),
+            ink_srgb: [24, 28, 36],
+            panel_srgb: [251, 249, 244],
+            wcag_contrast_min: 7.0,
+            reduced_motion_equivalent: true,
+            built_in: true,
+        },
+        ThemeCartridgeManifest {
+            cartridge_id: "theme-resolve-slate".into(),
+            title: "Cinema Grading Neutral (D65)".into(),
+            geometry_blurb: "Zero-color-cast 18% neutral studio charcoal calibrated for color-critical RGBA, EMF, and film grading.".into(),
+            topology: SpatialManifoldTopology::PlanarDesktopGrid,
+            shader_profile: PostProcessShaderProfile::CleanSpatialSrgb,
+            vibe_source: OBSIDIAN_VIBE.into(),
+            acoustic_profile: "mute-click".into(),
+            ink_srgb: [242, 242, 245],
+            panel_srgb: [23, 23, 26],
+            wcag_contrast_min: 7.0,
+            reduced_motion_equivalent: true,
+            built_in: true,
+        },
+        ThemeCartridgeManifest {
+            cartridge_id: "theme-botanical-sanctuary".into(),
+            title: "Ecopunk Botanical Sanctuary".into(),
+            geometry_blurb: "Deep canopy pine surfaces, warm cedar parchment ink, and bioluminescent sage & copper highlights.".into(),
+            topology: SpatialManifoldTopology::PlanarDesktopGrid,
+            shader_profile: PostProcessShaderProfile::CleanSpatialSrgb,
+            vibe_source: COMMONS_VIBE.into(),
+            acoustic_profile: "warm-pad".into(),
+            ink_srgb: [238, 245, 236],
+            panel_srgb: [14, 27, 21],
+            wcag_contrast_min: 7.0,
+            reduced_motion_equivalent: true,
+            built_in: true,
+        },
+        ThemeCartridgeManifest {
+            cartridge_id: "theme-solar-brass".into(),
+            title: "Observatory Brass & Indigo".into(),
+            geometry_blurb: "Celestial velvet indigo with warm starlight cream typography and burnished astrolabe brass accents.".into(),
+            topology: SpatialManifoldTopology::OrbitalVolumetricAmphitheatre10d,
+            shader_profile: PostProcessShaderProfile::VolumetricSpectralHdr,
+            vibe_source: SPATIAL_COMMONS_VIBE.into(),
+            acoustic_profile: "binaural-horizon".into(),
+            ink_srgb: [250, 243, 224],
+            panel_srgb: [16, 20, 42],
             wcag_contrast_min: 7.0,
             reduced_motion_equivalent: true,
             built_in: true,
@@ -433,7 +489,7 @@ mod tests {
     #[test]
     fn six_builtins_pass_affordance_and_wcag() {
         let registry = ThemeCartridgeRegistry::with_builtins();
-        assert_eq!(registry.cartridges.len(), 6);
+        assert_eq!(registry.cartridges.len(), 10);
         for cartridge in &registry.cartridges {
             verify_cartridge_affordance_equivalence(cartridge)
                 .unwrap_or_else(|err| panic!("{}: {err}", cartridge.cartridge_id));

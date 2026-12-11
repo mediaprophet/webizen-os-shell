@@ -8,7 +8,11 @@ use crate::components::app_windows::{resolve_shell_css, GuestAppWindowManager};
 use crate::components::auxiliary_windows::{
     apply_shell_command, jump_to_stage, AuxShellCommand, AuxWindowBridge, CareResponseAuthority,
 };
-use crate::components::{toggle_dev_inspector, DevInspectorDrawer, HaloBar, OrbitWheel, StageHost};
+use crate::components::{
+    toggle_dev_inspector, DevHelpTooltipContainer, DevInspectorDrawer, FontLibraryDrawer,
+    GlobalContextOrb, HaloBar, OrbitWheel, PersonalisationStudioDrawer, StageHost,
+    WindowResizeHandles, WindowTitlebar,
+};
 use crate::guest_ipc::{self, GuestIpcCommand};
 use crate::tray::TrayHostAction;
 use crate::state::{refresh_refract_host_records, session, ShellState, WebizenRefractModel};
@@ -201,6 +205,18 @@ fn arm_omni_shortcut(mut state: Signal<ShellState>) {
         {
             let held = modifiers.get();
             match &event.logical_key {
+                Key::Named(NamedKey::Escape) => {
+                    let mut s = state.write();
+                    if s.context_orb_open {
+                        s.context_orb_open = false;
+                    } else if s.personalisation.drawer_open {
+                        s.personalisation.drawer_open = false;
+                    } else if s.font_library.drawer_open {
+                        s.font_library.drawer_open = false;
+                    } else if s.launcher_open {
+                        s.launcher_open = false;
+                    }
+                }
                 Key::Named(NamedKey::F12) => {
                     toggle_dev_inspector(&mut state.write());
                 }
@@ -227,7 +243,7 @@ fn arm_omni_shortcut(mut state: Signal<ShellState>) {
                         state.write().ui_scale_percent = next;
                     }
                     Key::Character(key) if key == "0" => {
-                        state.write().ui_scale_percent = 115;
+                        state.write().ui_scale_percent = 100;
                     }
                     _ => {}
                 },
@@ -276,6 +292,9 @@ fn arm_window_commands(
                 // Guest mode: keep Webizen running quietly in the background tray.
                 window.set_visible(false);
             }
+            return;
+        }
+        if !matches!(event, WindowEvent::RedrawRequested | WindowEvent::Focused(_)) {
             return;
         }
 
@@ -356,8 +375,6 @@ fn arm_window_commands(
             state.aux_alert_modal_open = alert;
             state.aux_palette_window_open = palette;
         }
-        let state = state.peek();
-        bridge.sync_from_state(&state, care_authority.is_some());
     });
 }
 
@@ -557,10 +574,30 @@ pub fn App() -> Element {
         }
     });
     arm_window_commands(state, bridge, app_windows, care_authority);
-    let shell_css = resolve_shell_css();
+    let static_css = use_hook(|| {
+        let shell_css = resolve_shell_css();
+        let theme_css = crate::components::theme_css::TRANSFORMATIONAL_THEME_CSS;
+        const CLEAN_MODE_CSS: &str = r#"
+.clean-mode .settings-head p,
+.clean-mode .muted,
+.clean-mode .dev-explainer,
+.clean-mode .galaxy-banner-dev {
+    display: none !important;
+}
+.clean-mode .settings-head {
+    padding-bottom: 4px !important;
+    margin-bottom: 6px !important;
+}
+"#;
+        format!("{shell_css}\n{CLEAN_MODE_CSS}\n{theme_css}")
+    });
+    let last_zoom = use_hook(|| Cell::new(0u16));
     let s = state.read();
     let ui_scale_percent = s.ui_scale_percent.clamp(85, 175);
-    let _ = aether_native::set_document_zoom(f32::from(ui_scale_percent) / 100.0);
+    if last_zoom.get() != ui_scale_percent {
+        last_zoom.set(ui_scale_percent);
+        let _ = aether_native::set_document_zoom(f32::from(ui_scale_percent) / 100.0);
+    }
     let status = if s.current_stage == crate::state::VolumeStage::None {
         format!("{} · Home", s.sku_label)
     } else {
@@ -568,18 +605,36 @@ pub fn App() -> Element {
     };
     let active = s.current_stage.title();
     let launcher_open = s.launcher_open;
-    let root_class = if s.reduced_motion {
-        format!("webizen-shell-root shell {} reduced-motion", s.theme_preset)
+    let font_css = s.font_library.to_css();
+    let personalisation_css = s.personalisation.to_css();
+    let footer_motto = if s.personalisation.active.footer_motto.trim().is_empty() {
+        "People stay people · tools stay tools".to_string()
     } else {
-        format!("webizen-shell-root shell {}", s.theme_preset)
+        s.personalisation.active.footer_motto.clone()
+    };
+    let clean_cls = if s.dev_help_tooltips_open { "" } else { " clean-mode" };
+    let root_class = if s.reduced_motion {
+        format!("webizen-shell-root {} reduced-motion{}", s.theme_preset, clean_cls)
+    } else {
+        format!("webizen-shell-root {}{}", s.theme_preset, clean_cls)
     };
     drop(s);
+    let dynamic_css = format!("{font_css}\n{personalisation_css}");
 
     rsx! {
-        style { "{shell_css}" }
+        style { id: "static-shell-css", "{static_css}" }
+        style { id: "dynamic-user-css", "{dynamic_css}" }
         div { class: "field", aria_hidden: "true" }
         div {
             class: "{root_class}",
+            oncontextmenu: move |evt| {
+                evt.prevent_default();
+                let pt = evt.data().client_coordinates();
+                let mut s = state.write();
+                s.context_orb_x = pt.x;
+                s.context_orb_y = pt.y;
+                s.context_orb_open = true;
+            },
             onresize: move |event| {
                 if let Ok(size) = event.data().get_content_box_size() {
                     let dimensions = (size.width, size.height);
@@ -588,37 +643,50 @@ pub fn App() -> Element {
                 }
             },
 
-            HaloBar { state }
+            div {
+                class: "shell",
+                WindowTitlebar { state }
 
-            if has_adopted_scope {
-                QualiaBackedStage { state, adopted }
-            } else {
-                StageHost { state }
+                div {
+                    class: "shell-body",
+                    HaloBar { state }
+
+                    if has_adopted_scope {
+                        QualiaBackedStage { state, adopted }
+                    } else {
+                        StageHost { state }
+                    }
+                }
+
+                footer {
+                    class: "footer",
+                    role: "contentinfo",
+                    span { "{footer_motto}" }
+                    span { class: "grow" }
+                    span { id: "shell-status", "{status}" }
+                    button {
+                        r#type: "button",
+                        id: "open-launcher",
+                        onclick: move |_| {
+                            let open = state.read().launcher_open;
+                            state.write().launcher_open = !open;
+                        },
+                        "Launch…"
+                    }
+                    span { id: "active-label", "{active}" }
+                    QualiaAdmissionPanel { adopted }
+                }
             }
 
             DevInspectorDrawer { state }
-
-            footer {
-                class: "footer",
-                role: "contentinfo",
-                span { "People stay people · tools stay tools" }
-                span { class: "grow" }
-                span { id: "shell-status", "{status}" }
-                button {
-                    r#type: "button",
-                    id: "open-launcher",
-                    onclick: move |_| {
-                        let open = state.read().launcher_open;
-                        state.write().launcher_open = !open;
-                    },
-                    "Launch…"
-                }
-                span { id: "active-label", "{active}" }
-                QualiaAdmissionPanel { adopted }
+            DevHelpTooltipContainer { state }
+            FontLibraryDrawer { state }
+            PersonalisationStudioDrawer { state }
+            GlobalContextOrb { state }
+            WindowResizeHandles {}
+            if launcher_open {
+                OrbitWheel { state }
             }
-        }
-        if launcher_open {
-            OrbitWheel { state }
         }
     }
 }

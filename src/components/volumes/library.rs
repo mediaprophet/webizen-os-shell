@@ -655,7 +655,27 @@ pub fn LibraryVolume(mut state: Signal<ShellState>) -> Element {
                                 class: "sanctum-issue",
                                 "Ingest & Seal NQuin48 Container"
                             }
-                            button { r#type: "reset", class: "sanctum-issue", "Clear ingestion draft" }
+                            button {
+                                r#type: "button",
+                                class: "sanctum-issue",
+                                onclick: move |_| {
+                                    let mut s = state.write();
+                                    s.ingest_uri.clear();
+                                    s.ingest_title.clear();
+                                    s.ingest_entity.clear();
+                                    s.ingest_body.clear();
+                                    s.clipboard_toast = "Cleared ingestion draft.".into();
+                                },
+                                "Clear ingestion draft"
+                            }
+                            button {
+                                r#type: "button",
+                                class: "sanctum-issue",
+                                onclick: move |_| {
+                                    state.write().current_stage = crate::state::VolumeStage::Poet;
+                                },
+                                "Open in Poet HyperCanvas"
+                            }
                         }
                     }
                     if !clipboard_toast.is_empty() {

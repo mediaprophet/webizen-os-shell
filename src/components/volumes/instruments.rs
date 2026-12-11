@@ -44,6 +44,7 @@ pub fn InstrumentsVolume(mut state: Signal<ShellState>) -> Element {
             LlmAndAgentManagementPanel { state }
             InstrumentReadinessOverview {}
             div {
+                style: "display:flex;gap:8px;flex-wrap:wrap;",
                 button {
                     r#type: "button",
                     class: "sanctum-issue",
@@ -54,10 +55,18 @@ pub fn InstrumentsVolume(mut state: Signal<ShellState>) -> Element {
                     },
                     "Open Settings Tab 3: AI Instruments ({llm_count} vault files)"
                 }
+                button {
+                    r#type: "button",
+                    class: "sanctum-issue",
+                    onclick: move |_| {
+                        state.write().current_stage = VolumeStage::Poet;
+                    },
+                    "Open Instrument & Morphism Studio in Poet"
+                }
             }
             details {
                 class: "tech-details-drawer",
-                open: true,
+                open: false,
                 summary { "Advanced: Memory Slot & Formal Logic Inspector" }
                 QuinSlotInspector {}
                 section {

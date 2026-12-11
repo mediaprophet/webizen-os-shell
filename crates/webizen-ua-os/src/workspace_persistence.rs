@@ -99,6 +99,10 @@ impl PersistedWorkspaceSnapshot {
         if !(matches!(
             theme,
             "theme-holosonic"
+                | "theme-atelier-ivory"
+                | "theme-resolve-slate"
+                | "theme-botanical-sanctuary"
+                | "theme-solar-brass"
                 | "theme-obsidian"
                 | "theme-commons"
                 | "theme-holoslate"

@@ -49,7 +49,7 @@ pub struct NativeEtalonStatus {
     pub adapters: Vec<NativeGpuAdapterInfo>,
     /// Anvil 64-byte hardware capability profile (`NP64`).
     pub anvil_profile: NodeProfile64,
-    /// Anvil WGSL / Naga specialization hints for the primary GPU PCI ID.
+    /// Anvil WGSL / Prism specialization hints for the primary GPU PCI ID.
     pub specializer_hints: SpecializerHints,
     /// Number of `vibescript-abi` providers admitted for `TargetProfileMask::NATIVE_DESKTOP`.
     pub native_vibe_provider_count: usize,

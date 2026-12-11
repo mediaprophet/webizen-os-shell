@@ -86,7 +86,7 @@ pub struct RecommendedEnvironmentOption {
     pub rationale: String,
 }
 
-fn cartridge<'a>(id: &str, all: &'a [ThemeCartridgeManifest; 6]) -> &'a ThemeCartridgeManifest {
+fn cartridge<'a>(id: &str, all: &'a [ThemeCartridgeManifest]) -> &'a ThemeCartridgeManifest {
     all.iter()
         .find(|c| c.cartridge_id == id)
         .unwrap_or(&all[0])

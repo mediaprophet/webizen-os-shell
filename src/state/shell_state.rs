@@ -396,6 +396,20 @@ pub struct ShellState {
     pub inspect_continuity_open: bool,
     pub dev_inspector_open: bool,
     pub dev_inspector_tab: DevInspectorTab,
+    /// When false (default), bulky inline dev explanations are collapsed so volumes stay clean.
+    /// When true, a floating Hover-Tooltip Help container is shown and inline dev notes are revealed.
+    pub dev_help_tooltips_open: bool,
+    pub hovered_dev_note: Option<(String, String)>,
+    pub hovered_concept_iri: Option<String>,
+    pub ui_register: super::UiRegister,
+    pub ui_language: super::UiLanguage,
+    pub context_orb_open: bool,
+    pub context_orb_x: f64,
+    pub context_orb_y: f64,
+    pub font_library: super::FontLibraryState,
+    pub personalisation: super::PersonalisationState,
+    pub sentinel_harness: webizen_ua_os::SentinelHarnessState,
+    pub local_voice: webizen_ua_os::LocalVoiceAssistantState,
     pub stage_chrome_mode: StageChromeMode,
     pub orb_toast: String,
     pub theme_preset: &'static str,
@@ -570,6 +584,18 @@ impl ShellState {
             inspect_continuity_open: false,
             dev_inspector_open: false,
             dev_inspector_tab: DevInspectorTab::ContinuityAndFourPlanes,
+            dev_help_tooltips_open: false,
+            hovered_dev_note: None,
+            hovered_concept_iri: None,
+            ui_register: super::UiRegister::Plain,
+            ui_language: super::UiLanguage::En,
+            context_orb_open: false,
+            context_orb_x: 320.0,
+            context_orb_y: 240.0,
+            font_library: super::FontLibraryState::default(),
+            personalisation: super::PersonalisationState::load_or_default(),
+            sentinel_harness: webizen_ua_os::SentinelHarnessState::default(),
+            local_voice: webizen_ua_os::LocalVoiceAssistantState::default(),
             stage_chrome_mode: StageChromeMode::DefaultDepth,
             orb_toast: String::new(),
             theme_preset: "theme-holosonic",
@@ -584,7 +610,7 @@ impl ShellState {
             bookmarks_drawer_open: false,
             browser_engine_drawer_open: false,
             reduced_motion: false,
-            ui_scale_percent: 115,
+            ui_scale_percent: 100,
             animate_icons: true,
             icon_vibe_formula: "= 1.25 * 1.6".into(),
             p2p_peers_count: 0,
@@ -808,6 +834,18 @@ impl ShellState {
             inspect_continuity_open: false,
             dev_inspector_open: false,
             dev_inspector_tab: DevInspectorTab::ContinuityAndFourPlanes,
+            dev_help_tooltips_open: false,
+            hovered_dev_note: None,
+            hovered_concept_iri: None,
+            ui_register: super::UiRegister::Plain,
+            ui_language: super::UiLanguage::En,
+            context_orb_open: false,
+            context_orb_x: 320.0,
+            context_orb_y: 240.0,
+            font_library: super::FontLibraryState::default(),
+            personalisation: super::PersonalisationState::load_or_default(),
+            sentinel_harness: webizen_ua_os::SentinelHarnessState::default(),
+            local_voice: webizen_ua_os::LocalVoiceAssistantState::default(),
             stage_chrome_mode: StageChromeMode::DefaultDepth,
             orb_toast: String::new(),
             theme_preset: "theme-holosonic",
@@ -822,7 +860,7 @@ impl ShellState {
             bookmarks_drawer_open: false,
             browser_engine_drawer_open: false,
             reduced_motion: false,
-            ui_scale_percent: 115,
+            ui_scale_percent: 100,
             animate_icons: true,
             icon_vibe_formula: "= 1.25 * 1.6".into(),
             p2p_peers_count: 0,
@@ -1025,6 +1063,10 @@ impl ShellState {
             _ => StageChromeMode::DefaultDepth,
         };
         self.theme_preset = match snap.theme_preset.as_str() {
+            "theme-atelier-ivory" => "theme-atelier-ivory",
+            "theme-resolve-slate" => "theme-resolve-slate",
+            "theme-botanical-sanctuary" => "theme-botanical-sanctuary",
+            "theme-solar-brass" => "theme-solar-brass",
             "theme-obsidian" => "theme-obsidian",
             "theme-commons" => "theme-commons",
             "theme-holoslate" => "theme-holoslate",
@@ -1165,6 +1207,10 @@ impl ShellState {
 
     pub fn look_short_name(&self) -> &'static str {
         match self.theme_registry.active_id.as_str() {
+            "theme-atelier-ivory" => "Atelier Daylight",
+            "theme-resolve-slate" => "Cinema D65",
+            "theme-botanical-sanctuary" => "Botanical",
+            "theme-solar-brass" => "Observatory Brass",
             "theme-obsidian" => "Obsidian",
             "theme-commons" => "Commons",
             "theme-holoslate" => "Holoslate",
@@ -1175,8 +1221,12 @@ impl ShellState {
     }
 }
 
-const LOOK_THEME_CYCLE: [&str; 6] = [
+const LOOK_THEME_CYCLE: [&str; 10] = [
     "theme-holosonic",
+    "theme-atelier-ivory",
+    "theme-resolve-slate",
+    "theme-botanical-sanctuary",
+    "theme-solar-brass",
     "theme-obsidian",
     "theme-commons",
     "theme-holoslate",
@@ -1186,6 +1236,10 @@ const LOOK_THEME_CYCLE: [&str; 6] = [
 
 fn css_class_for_theme(id: &str) -> &'static str {
     match id {
+        "theme-atelier-ivory" => "theme-atelier-ivory",
+        "theme-resolve-slate" => "theme-resolve-slate",
+        "theme-botanical-sanctuary" => "theme-botanical-sanctuary",
+        "theme-solar-brass" => "theme-solar-brass",
         "theme-obsidian" => "theme-obsidian",
         "theme-commons" => "theme-commons",
         "theme-holoslate" => "theme-holoslate",

@@ -14,7 +14,7 @@ description = "Webizen OS-Shell: Aether native spatial shell on Etalon native GP
 default = ["native"]
 # Chrome GPU is Etalon Vulkan/DX12 via aether-native vello-hybrid (64-bit host).
 # Do not enable vello-cpu-softbuffer alongside hybrid: CPU overrides hybrid in aether-native.
-native = ["dep:aether", "dep:aether-native", "dep:aether-qualia-host", "dep:etalon", "dep:tray-icon", "dep:anyrender", "dep:peniko", "dep:kurbo", "dep:blitz-dom", "dep:blitz-traits"]
+native = ["dep:aether", "dep:aether-native", "dep:aether-qualia-host", "dep:etalon", "dep:poet-aether-ui", "dep:tray-icon", "dep:anyrender", "dep:peniko", "dep:kurbo", "dep:blitz-dom", "dep:blitz-traits"]
 chora = ["native", "aether-native/chora", "aether-qualia-host/chora-client", "dep:url"]
 gpu-cpu-fallback = ["native", "aether-native/gpu-cpu-fallback"]
 # Canonical Webizen Debian native feature presets. `webizen-native-host` builds
@@ -37,10 +37,11 @@ path = "src/bin/webizen-hostd.rs"
 
 [dependencies]
 aether = { optional = true, path = "../../Aether/packages/aether", default-features = false, features = ["macro", "html", "signals", "hooks", "launch", "native", "refract"] }
-aether-native = { optional = true, path = "../../Aether/packages/native", default-features = false, features = ["vello-hybrid", "system-fonts", "clipboard", "accessibility", "html"] }
+aether-native = { optional = true, path = "../../Aether/packages/native", default-features = false, features = ["vello", "system-fonts", "clipboard", "accessibility", "html"] }
 aether-qualia-host = { optional = true, path = "../../Aether/packages/qualia-host" }
+poet-aether-ui = { optional = true, path = "../../poet/crates/poet-aether-ui", default-features = false }
 # Feature-unify Etalon backends onto the local 0.0.41.3 tree (Vulkan + DX12 native GPU).
-etalon = { optional = true, git = "https://github.com/mediaprophet/etalon.git", rev = "66b2888637fa3172c07af9505ba1d94064d862fa", default-features = false, features = ["std", "vulkan", "dx12", "metal", "wgsl"] }
+etalon = { optional = true, git = "https://github.com/mediaprophet/etalon.git", rev = "3a4af736cea3693f92ecb26f702a7348b7689421", default-features = false, features = ["std", "vulkan", "dx12", "metal", "wgsl"] }
 
 webizen-ua-os = { path = "crates/webizen-ua-os" }
 tray-icon = { optional = true, version = "0.26.1", default-features = false, features = ["ksni"] }
@@ -64,14 +65,14 @@ anvil-core = { path = "../../anvil/crates/anvil-core" }
 
 # WP-NP-11: Unify all Etalon crates across Aether, QualiaDB, Hypermedia, and OS-Shell onto local 0.0.41.3 tree (66b2888637fa).
 [patch."https://github.com/mediaprophet/etalon.git"]
-naga = { path = "../../etalon/naga" }
-naga-types = { path = "../../etalon/naga-types" }
+prism = { path = "../../etalon/prism" }
+prism-types = { path = "../../etalon/prism-types" }
 etalon = { path = "../../etalon/etalon" }
 etalon-hal = { path = "../../etalon/etalon-hal" }
 etalon-core = { path = "../../etalon/etalon-core" }
 etalon-types = { path = "../../etalon/etalon-types" }
 etalon-sync = { path = "../../etalon/etalon-sync" }
-etalon-naga-bridge = { path = "../../etalon/etalon-naga-bridge" }
+etalon-prism-bridge = { path = "../../etalon/etalon-prism-bridge" }
 etalon-core-deps-apple = { path = "../../etalon/etalon-core/platform-deps/apple" }
 etalon-core-deps-emscripten = { path = "../../etalon/etalon-core/platform-deps/emscripten" }
 etalon-core-deps-linux-android-bsd = { path = "../../etalon/etalon-core/platform-deps/linux-android-bsd" }
@@ -97,6 +98,15 @@ etalon-vibe = { path = "../../etalon/crates/etalon-vibe" }
 etalon-sense-core = { path = "../../etalon/crates/etalon-sense-core" }
 
 [patch."https://github.com/mediaprophet/vibe-script.git"]
+vibescript-abi = { path = "../../qualiaDB/crates/vibescript-abi" }
+
+[patch."https://github.com/mediaprophet/qualiaDB.git"]
+qualia-core-db = { path = "../../qualiaDB/crates/qualia-core-db" }
+qualia-app-contract = { path = "../../qualiaDB/crates/qualia-app-contract" }
+qualia-audio = { path = "../../qualiaDB/crates/qualia-audio" }
+qualia-cooperative-core = { path = "../../qualiaDB/crates/qualia-cooperative-core" }
+qualia-inference-kernel = { path = "../../qualiaDB/crates/qualia-inference-kernel" }
+vibe = { path = "../../qualiaDB/crates/vibe" }
 vibescript-abi = { path = "../../qualiaDB/crates/vibescript-abi" }
 
 [patch."https://github.com/mediaprophet/hypermedia-production.git"]

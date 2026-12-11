@@ -9,6 +9,93 @@ use crate::state::{DevInspectorTab, ShellState, VolumeStage};
 use aether::prelude::*;
 use webizen_ua_os::IdentifierFabricPlane;
 
+/// Floating Ontological Dev / Hover-Tooltip Explanation Container.
+/// Off by default (`dev_help_tooltips_open == false`) so volumes stay uncluttered;
+/// when turned on from the HaloBar (`💡 Help`), projects the hovered/active UI concept IRI
+/// from `assets/ontologies/ui-explanations.n3` in the chosen register and language.
+#[component]
+pub fn DevHelpTooltipContainer(mut state: Signal<ShellState>) -> Element {
+    let s = state.read();
+    if !s.dev_help_tooltips_open {
+        return rsx! {};
+    }
+    let stage = s.current_stage;
+    let register = s.ui_register;
+    let lang = s.ui_language;
+    let concept_iri = s
+        .hovered_concept_iri
+        .clone()
+        .unwrap_or_else(|| crate::state::concept_iri_for_stage(stage).to_string());
+    let (heading, body) = crate::state::resolve_ui_explanation(&concept_iri, register, lang);
+    let pred = register.predicate();
+    let lang_tag = lang.tag();
+    drop(s);
+
+    let meta_line = format!("IRI: <{concept_iri}> · {pred} @{lang_tag}");
+
+    rsx! {
+        aside {
+            id: "dev-help-tooltip-container",
+            class: "dev-help-tooltip-container",
+            aria_label: "Contextual ontological explanations",
+            style: "position:fixed;right:18px;bottom:44px;z-index:1200;width:390px;max-width:calc(100vw - 36px);background:rgba(10,15,26,0.96);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,0.55);display:grid;gap:8px;color:#e2e8f0;",
+            div { style: "display:flex;align-items:center;justify-content:space-between;gap:8px;",
+                span { style: "font-size:12px;font-weight:700;color:#38bdf8;", "💡 {heading}" }
+                button {
+                    r#type: "button",
+                    class: "ribbon-btn",
+                    onclick: move |_| state.write().dev_help_tooltips_open = false,
+                    "Hide"
+                }
+            }
+            div { style: "display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;",
+                div { style: "display:flex;gap:3px;",
+                    for reg in crate::state::UiRegister::ALL {
+                        {
+                            let reg_lbl = reg.label();
+                            rsx! {
+                                button {
+                                    key: "{reg_lbl}",
+                                    r#type: "button",
+                                    style: if register == reg {
+                                        "padding:2px 6px;font-size:9px;border-radius:4px;border:1px solid #38bdf8;background:rgba(56,189,248,0.18);color:#38bdf8;cursor:pointer;font-weight:700;"
+                                    } else {
+                                        "padding:2px 6px;font-size:9px;border-radius:4px;border:1px solid rgba(148,163,184,0.25);background:transparent;color:#94a3b8;cursor:pointer;"
+                                    },
+                                    onclick: move |_| state.write().ui_register = reg,
+                                    "{reg_lbl}"
+                                }
+                            }
+                        }
+                    }
+                }
+                div { style: "display:flex;gap:3px;",
+                    for l in crate::state::UiLanguage::ALL {
+                        {
+                            let l_lbl = l.label();
+                            rsx! {
+                                button {
+                                    key: "{l_lbl}",
+                                    r#type: "button",
+                                    style: if lang == l {
+                                        "padding:2px 5px;font-size:9px;border-radius:4px;border:1px solid #00E676;background:rgba(0,230,118,0.16);color:#00E676;cursor:pointer;font-weight:700;"
+                                    } else {
+                                        "padding:2px 5px;font-size:9px;border-radius:4px;border:1px solid rgba(148,163,184,0.25);background:transparent;color:#94a3b8;cursor:pointer;"
+                                    },
+                                    onclick: move |_| state.write().ui_language = l,
+                                    "{l_lbl}"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            p { style: "margin:0;font-size:11.5px;line-height:1.45;color:#e2e8f0;", "{body}" }
+            span { style: "font-size:9px;color:#64748b;font-family:monospace;", "{meta_line}" }
+        }
+    }
+}
+
 #[component]
 pub fn DevInspectorDrawer(mut state: Signal<ShellState>) -> Element {
     let s = state.read();

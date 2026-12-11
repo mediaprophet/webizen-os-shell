@@ -44,6 +44,7 @@ mod host_stewardship;
 mod identifiers;
 pub mod intent_router;
 mod llm_management;
+pub mod local_voice_assistant;
 pub mod mesh_simulator;
 pub mod mobile_avf;
 mod native_gpu;
@@ -55,6 +56,7 @@ pub mod os_orchestrator;
 mod os_qcdn_mirror;
 mod poet_synth;
 pub mod semantic_scene_graph;
+pub mod sentinel_harness;
 pub mod portability_qecp;
 mod qap_host;
 pub mod qualia_host_foundation;
@@ -66,6 +68,7 @@ pub mod theme_discovery_questionnaire;
 mod session;
 pub mod ui_lexicon;
 mod updater;
+pub mod vibe_etalon_ui;
 pub mod wellfair_specialist_portal;
 pub mod workspace_persistence;
 
@@ -157,13 +160,27 @@ pub use llm_theme_codesigner::{
     ThemeCollectionState, ThemeCodesignReceipt,
 };
 pub use llm_management::{
-    compile_principal_sub_agent_did, AgentInvocationTurnReceipt, EnvironmentAgentRosterEntry,
-    ExternalLlmPlatformAccount, ExternalLlmProviderKind, ExternalRemoteConsentRule,
-    GovernedAgentBackendBinding, LlmAndAgentManagementRegistry, ManagedModelLifecycleState,
-    ManagedModelResidency, ManagedModelTask, ManagedP64ModelRecord, McpTransportConfig,
-    P64ConversionAndPurgeReceipt, LLM_MANAGEMENT_STORE_REL_PATH, P64_MAGIC_HEADER,
-    SENSITIVITY_COMMONS_GROUP, SENSITIVITY_PUBLIC_ONLY, SENSITIVITY_RESTRICTED,
+    compile_principal_sub_agent_did, default_abac_acl_rules, default_local_group_policy,
+    default_q42_grounding_vaults, default_remote_group_policy, AbacDecision, AbacEffect,
+    AgentInvocationTurnReceipt, EnvironmentAgentRosterEntry, ExternalLlmPlatformAccount,
+    ExternalLlmProviderKind, ExternalRemoteConsentRule, GovernedAgentBackendBinding,
+    InferenceCapabilitySpec, InferencePackageClassSpec, InferencePurposeSpec, LlmAbacAclRule,
+    LlmAndAgentManagementRegistry, LlmExecutionGroup, LlmGroupPolicy, LlmInferenceOntology,
+    LlmSubjectScope, ManagedModelLifecycleState, ManagedModelResidency, ManagedModelTask,
+    ManagedP64ModelRecord, McpTransportConfig, P64ConversionAndPurgeReceipt,
+    Q42GroundingVaultEntry, LLM_INFERENCE_PACKAGES_N3, LLM_MANAGEMENT_STORE_REL_PATH,
+    P64_MAGIC_HEADER, SENSITIVITY_COMMONS_GROUP, SENSITIVITY_PUBLIC_ONLY, SENSITIVITY_RESTRICTED,
     SENSITIVITY_SANCTUARY_LOCAL_MAX,
+};
+pub use local_voice_assistant::{LocalVoiceAssistantState, LocalVoiceTurnReceipt};
+pub use sentinel_harness::{
+    GuardianshipPosture, ScopedGuardianGrant, SentinelAuditEntry, SentinelHarnessState,
+    SentinelUiDirectives,
+};
+pub use vibe_etalon_ui::{
+    compile_vibe_chrome_to_etalon, compile_vibe_ui_to_etalon, VibeChromeSpec, VibeEtalonUiFrame,
+    VibeOrbPetalSpec, VibeRailItem, VibeRailSection, VibeUiCard, VibeUiTheme,
+    DEFAULT_HOME_VIBE_UI, DEFAULT_SHELL_CHROME_VIBE,
 };
 pub use mesh_simulator::{
     run_three_node_mesh_simulation, MeshSimulationStageReceipt, MeshStageStatus,

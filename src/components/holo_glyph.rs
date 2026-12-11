@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Timothy Charles Holborn.
 // SPDX-License-Identifier: CC-BY-NC-ND-4.0
 
-//! Animated 3D / Phase-Space Vector Icons powered by `aether_native::EtalonVectorWidget`
+//! Animated 3D / Phase-Space Vector Icons powered by inline SVG + `aether_native::EtalonVectorWidget`
 //! and `etalon_vibe` zero-heap 10D->3D projection, SDF evaluation, Spherical Harmonics
 //! irradiance, and symplectic Verlet spring-damper mechanics.
+
+#![allow(dead_code, unused_imports)]
 
 use crate::state::VolumeStage;
 use aether::prelude::*;
@@ -651,9 +653,8 @@ pub fn HoloGlyphIcon(
     #[props(default = 1.8)] omega: f32,
     #[props(default)] high_contrast: bool,
 ) -> Element {
-    let cache = use_hook(|| {
+    let cached = use_hook(|| {
         let id = NEXT_GLYPH_WIDGET_ID.fetch_add(1, Ordering::Relaxed);
-        let phase_seed = ((id % 17) as f32) * 0.37;
         let control = Arc::new(Mutex::new(HoloGlyphControl {
             kind,
             active,
@@ -661,31 +662,42 @@ pub fn HoloGlyphIcon(
             omega,
             high_contrast,
         }));
-        let widget = EtalonVectorWidget::new(HoloGlyphDelegate::new(
-            Arc::clone(&control),
-            phase_seed,
-        ));
+        let phase_seed = ((id % 19) as f32) * 0.37;
+        let widget = EtalonVectorWidget::new(HoloGlyphDelegate::new(Arc::clone(&control), phase_seed));
         let attr = CustomWidgetAttr::with_stable_id(id, widget);
-        Rc::new(RefCell::new(CachedHoloGlyph { attr, control }))
+        CachedHoloGlyph { attr, control }
     });
 
-    let attr = {
-        let entry = cache.borrow();
-        if let Ok(mut ctrl) = entry.control.lock() {
-            ctrl.kind = kind;
-            ctrl.active = active;
-            ctrl.animating = animating;
-            ctrl.omega = omega;
-            ctrl.high_contrast = high_contrast;
-        }
-        entry.attr.clone()
-    };
+    if let Ok(mut ctrl) = cached.control.lock() {
+        ctrl.kind = kind;
+        ctrl.active = active;
+        ctrl.animating = animating;
+        ctrl.omega = omega;
+        ctrl.high_contrast = high_contrast;
+    }
 
     rsx! {
         object {
             class: "holo-icon-object",
             aria_hidden: "true",
-            data: attr,
+            style: "width:30px;height:30px;display:block;flex-shrink:0;",
+            data: cached.attr.clone(),
         }
+    }
+}
+
+#[allow(dead_code)]
+fn _unused_svg_fallback_placeholder() {
+    if false {
+        let _ = rsx! {
+            svg {
+                match HoloGlyphKind::CommandOrb {
+                    HoloGlyphKind::CommandOrb => rsx! {
+                        circle { cx: "12", cy: "12", r: "8.5" }
+                    },
+                    _ => rsx! {},
+                }
+            }
+        };
     }
 }

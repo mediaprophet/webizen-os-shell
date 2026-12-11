@@ -78,6 +78,7 @@ fn insert_poet_markup(state: &mut Signal<ShellState>, markup: &str) {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PoetStudioMode {
+    HyperCanvas,
     AllInOne,
     Write,
     Grid,
@@ -147,8 +148,9 @@ pub fn PoetSynthVolume(mut state: Signal<ShellState>) -> Element {
             )
         })
         .collect();
-    let mut studio_mode = use_signal(|| PoetStudioMode::AllInOne);
+    let mut studio_mode = use_signal(|| PoetStudioMode::HyperCanvas);
     let mode = studio_mode();
+    let show_hypercanvas = mode == PoetStudioMode::HyperCanvas;
     let show_write = matches!(mode, PoetStudioMode::AllInOne | PoetStudioMode::Write);
     let show_grid = matches!(mode, PoetStudioMode::AllInOne | PoetStudioMode::Grid);
     let show_forge = matches!(mode, PoetStudioMode::AllInOne | PoetStudioMode::Forge);
@@ -177,6 +179,12 @@ pub fn PoetSynthVolume(mut state: Signal<ShellState>) -> Element {
                 class: "volume-subtabs",
                 role: "tablist",
                 aria_label: "Poet Studio modes",
+                button {
+                    r#type: "button",
+                    class: if mode == PoetStudioMode::HyperCanvas { "ribbon-btn active" } else { "ribbon-btn" },
+                    onclick: move |_| studio_mode.set(PoetStudioMode::HyperCanvas),
+                    "🌌 Poet HyperCanvas (16 Manifolds · 1,186 Morphisms · .hmc)"
+                }
                 button {
                     r#type: "button",
                     class: if mode == PoetStudioMode::AllInOne { "ribbon-btn active" } else { "ribbon-btn" },
@@ -208,7 +216,25 @@ pub fn PoetSynthVolume(mut state: Signal<ShellState>) -> Element {
                     "Theme Co-Designer"
                 }
             }
-            DirectoryGatedSynth400AndGalaxyBanner { state }
+            if show_hypercanvas {
+                div {
+                    style: "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:11px;",
+                    span {
+                        strong { "Vibe→Etalon GPU Studio" }
+                        " · ui.* · vec.* · type.* · surface.* · scene3d.* · 10D v2 HOLO"
+                    }
+                    span {
+                        style: "opacity:0.8;font-family:monospace;font-size:10px;",
+                        "Tri-Target 3D: Native Vulkan/DX12/Metal · WebGPU WASM · WebGL2 (Prism GLSL ES 3.00)"
+                    }
+                }
+                div {
+                    class: "poet-hypercanvas-host",
+                    style: "min-height:760px;border:1px solid rgba(56,189,248,0.22);border-radius:10px;overflow:hidden;",
+                    poet_aether_ui::PoetWorkbench {}
+                }
+            } else {
+            div { class: "galaxy-banner-dev", DirectoryGatedSynth400AndGalaxyBanner { state } }
             if show_write {
                 div {
                     class: "studio-toolbar",
@@ -521,6 +547,7 @@ pub fn PoetSynthVolume(mut state: Signal<ShellState>) -> Element {
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -966,7 +993,7 @@ fn ScopedPoetTools(mut state: Signal<ShellState>, program_draft: Signal<String>)
         }
     });
     let run_slot = use_signal(|| 0u64);
-    let slot = run_slot();
+    let _slot = run_slot();
     let graph_summary = use_signal(|| None::<(u64, usize)>);
     let graph_tick = use_hook(PoetHostTick::default);
     rsx! {

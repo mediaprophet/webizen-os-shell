@@ -72,6 +72,62 @@ pub fn SettingsVolume(mut state: Signal<ShellState>) -> Element {
             }
             div {
                 class: "settings-content",
+                {
+                    let cur_reg = state.read().ui_register;
+                    let cur_lang = state.read().ui_language;
+                    let cur_help = state.read().dev_help_tooltips_open;
+                    rsx! {
+                        section {
+                            class: "id-list",
+                            style: "margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;",
+                            div { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;",
+                                span { style: "font-size:11px;font-weight:700;", "Explanation Style (N3):" }
+                                for reg in crate::state::UiRegister::ALL {
+                                    {
+                                        let lbl = reg.label();
+                                        let active = cur_reg == reg;
+                                        rsx! {
+                                            button {
+                                                key: "{lbl}",
+                                                r#type: "button",
+                                                class: if active { "ribbon-btn active" } else { "ribbon-btn" },
+                                                onclick: move |_| state.write().ui_register = reg,
+                                                "{lbl}"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            div { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;",
+                                span { style: "font-size:11px;font-weight:700;", "Language:" }
+                                for l in crate::state::UiLanguage::ALL {
+                                    {
+                                        let lbl = l.label();
+                                        let active = cur_lang == l;
+                                        rsx! {
+                                            button {
+                                                key: "{lbl}",
+                                                r#type: "button",
+                                                class: if active { "ribbon-btn active" } else { "ribbon-btn" },
+                                                onclick: move |_| state.write().ui_language = l,
+                                                "{lbl}"
+                                            }
+                                        }
+                                    }
+                                }
+                                button {
+                                    r#type: "button",
+                                    class: if cur_help { "ribbon-btn active" } else { "ribbon-btn" },
+                                    onclick: move |_| {
+                                        let v = !state.read().dev_help_tooltips_open;
+                                        state.write().dev_help_tooltips_open = v;
+                                    },
+                                    if cur_help { "💡 Floating Help: On" } else { "💡 Floating Help: Off" }
+                                }
+                            }
+                        }
+                    }
+                }
                 SettingsSectionBody { section: active_sec, state }
             }
         }
